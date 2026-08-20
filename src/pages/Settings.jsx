@@ -12,7 +12,7 @@ import { supabase, authHeader } from '../lib/supabase'
 import { useAuth } from '../App'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '../components/ui'
-import { FORCE_FREE_KEY } from '../hooks/useIsPro'
+import { FORCE_FREE_KEY, FORCE_PRO_KEY } from '../hooks/useIsPro'
 import { useHousehold } from '../hooks/useHousehold'
 
 // Every table that holds the user's actual financial records — cleared by "Clear All Data".
@@ -25,6 +25,9 @@ const CLEAR_DATA_TABLES = [
   'tracked_subscriptions',
 ]
 const CLEAR_CONFIRM_PHRASE = 'DELETE'
+// DEV-TESTING-TOGGLE: gates the local "give Pro for free" preview below.
+// Remove alongside FORCE_PRO_KEY before shipping publicly.
+const DEV_PRO_PASSWORD = 'devtool'
 
 function SettingsSection({ Icon, title, children }) {
   return (
@@ -55,10 +58,14 @@ export default function Settings() {
   const navigate = useNavigate()
   const { dark, setDark } = useOutletContext()
 
-  const [isPro, setIsPro] = useState(false)
+  const [realIsPro, setRealIsPro] = useState(false)
   const [proLoading, setProLoading] = useState(true)
   const [upgrading, setUpgrading] = useState(false)
   const [exporting, setExporting] = useState(false)
+
+  const [showProPasswordModal, setShowProPasswordModal] = useState(false)
+  const [proPassword, setProPassword] = useState('')
+  const [proPasswordError, setProPasswordError] = useState('')
 
   const [showClearModal, setShowClearModal] = useState(false)
   const [clearConfirmText, setClearConfirmText] = useState('')
@@ -110,10 +117,15 @@ export default function Settings() {
   }
 
   // DEV-TESTING-TOGGLE — lets a real Pro subscriber preview the free-tier
-  // experience without touching their actual subscription. Local to this
-  // browser only. Remove this state/section + FORCE_FREE_KEY in
-  // src/hooks/useIsPro.js before shipping publicly.
+  // experience without touching their actual subscription, and (password-
+  // gated) lets a free account preview the Pro experience without paying.
+  // Both are local to this browser only. Remove this state/section +
+  // FORCE_FREE_KEY/FORCE_PRO_KEY in src/hooks/useIsPro.js before shipping
+  // publicly.
   const [forcedFree, setForcedFree] = useState(() => localStorage.getItem(FORCE_FREE_KEY) === '1')
+  const [forcedPro, setForcedPro] = useState(() => localStorage.getItem(FORCE_PRO_KEY) === '1')
+  const isPro = (realIsPro || forcedPro) && !forcedFree
+
   const toggleForcedFree = () => {
     const next = !forcedFree
     if (next) localStorage.setItem(FORCE_FREE_KEY, '1')
@@ -124,12 +136,34 @@ export default function Settings() {
     window.location.reload()
   }
 
+  const disableForcedPro = () => {
+    localStorage.removeItem(FORCE_PRO_KEY)
+    setForcedPro(false)
+    window.location.reload()
+  }
+
+  const handleProPasswordSubmit = e => {
+    e.preventDefault()
+    if (proPassword !== DEV_PRO_PASSWORD) {
+      setProPasswordError('Wrong password.')
+      return
+    }
+    localStorage.setItem(FORCE_PRO_KEY, '1')
+    window.location.reload()
+  }
+
+  const closeProPasswordModal = () => {
+    setShowProPasswordModal(false)
+    setProPassword('')
+    setProPasswordError('')
+  }
+
   useEffect(() => {
     const checkPro = async () => {
       const { data } = await supabase
         .from('subscriptions').select('status, current_period_end')
         .eq('user_id', user.id).eq('status', 'active').maybeSingle()
-      setIsPro(!!data)
+      setRealIsPro(!!data)
       setProLoading(false)
     }
     checkPro()
@@ -310,15 +344,54 @@ export default function Settings() {
               <Sparkle size={12} /> Active
             </span>
           ) : (
-            <button onClick={handleUpgrade} disabled={upgrading} className="btn-primary text-sm">
-              {upgrading ? 'Redirecting…' : <><Zap size={14} /> Upgrade — $6.99/mo</>}
-            </button>
+            <div className="flex flex-col items-end gap-2">
+              <button onClick={handleUpgrade} disabled={upgrading} className="btn-primary text-sm">
+                {upgrading ? 'Redirecting…' : <><Zap size={14} /> Upgrade — $6.99/mo</>}
+              </button>
+              <button onClick={() => setShowProPasswordModal(true)} className="text-xs text-muted hover:text-primary underline">
+                Give Pro for free (testing)
+              </button>
+            </div>
           )}
         </SettingsRow>
       </SettingsSection>
 
+      {/* DEV-TESTING-TOGGLE — password-gated "give Pro for free" prompt; remove before launch */}
+      {showProPasswordModal && (
+        <div className="modal-overlay" onClick={closeProPasswordModal}>
+          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: 380 }}>
+            <div className="flex items-center justify-between mb-4">
+              <p className="font-black text-lg flex items-center gap-2">
+                <FlaskConical size={18} /> Unlock Pro (testing)
+              </p>
+              <button onClick={closeProPasswordModal} className="text-muted hover:text-primary"><X size={20} /></button>
+            </div>
+            <p className="text-muted text-sm mb-4">
+              Enter the dev password to preview Pro features locally, without paying.
+            </p>
+            <form onSubmit={handleProPasswordSubmit}>
+              <input
+                type="password"
+                className="input-field mb-2"
+                value={proPassword}
+                onChange={e => { setProPassword(e.target.value); setProPasswordError('') }}
+                placeholder="Password"
+                autoFocus
+              />
+              {proPasswordError && (
+                <p className="text-xs mb-2" style={{ color: 'var(--negative)' }}>{proPasswordError}</p>
+              )}
+              <div className="grid grid-cols-2 gap-3 mt-3">
+                <button type="button" onClick={closeProPasswordModal} className="btn-secondary justify-center">Cancel</button>
+                <button type="submit" className="btn-primary justify-center">Unlock</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* DEV-TESTING-TOGGLE — only shown to real Pro subscribers; remove before launch */}
-      {!proLoading && isPro && (
+      {!proLoading && realIsPro && (
         <SettingsSection Icon={FlaskConical} title="Testing (remove before launch)">
           <SettingsRow
             label={forcedFree ? 'Viewing as: Free user' : 'Viewing as: your real plan (Pro)'}
@@ -327,6 +400,18 @@ export default function Settings() {
             <button onClick={toggleForcedFree} className="btn-secondary text-sm">
               {forcedFree ? 'Restore Pro view' : 'View as Free'}
             </button>
+          </SettingsRow>
+        </SettingsSection>
+      )}
+
+      {/* DEV-TESTING-TOGGLE — only shown when the free-Pro password unlock is active; remove before launch */}
+      {!proLoading && !realIsPro && forcedPro && (
+        <SettingsSection Icon={FlaskConical} title="Testing (remove before launch)">
+          <SettingsRow
+            label="Viewing as: Pro (test unlock)"
+            sub="Local preview only — your account isn't actually subscribed."
+          >
+            <button onClick={disableForcedPro} className="btn-secondary text-sm">Turn off</button>
           </SettingsRow>
         </SettingsSection>
       )}
