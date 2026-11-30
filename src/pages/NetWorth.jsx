@@ -33,6 +33,7 @@ export default function NetWorth() {
   const [income,      setIncome]      = useState([])
   const [expenses,    setExpenses]    = useState([])
   const [loans,       setLoans]       = useState([])
+  const [debts,       setDebts]       = useState([])
   const [loading,     setLoading]     = useState(true)
 
   const [showModal, setShowModal] = useState(false)
@@ -41,15 +42,16 @@ export default function NetWorth() {
   const [saving,    setSaving]    = useState(false)
 
   const load = async () => {
-    const [{ data: a }, { data: inv }, { data: inc }, { data: ln }, { data: exp }] = await Promise.all([
+    const [{ data: a }, { data: inv }, { data: inc }, { data: ln }, { data: exp }, { data: dbt }] = await Promise.all([
       supabase.from('assets').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
       supabase.from('investments').select('*').eq('user_id', user.id),
       supabase.from('income').select('amount, date').eq('user_id', user.id),
       supabase.from('loans').select('*').eq('user_id', user.id),
       supabase.from('expenses').select('amount, recurring, date').eq('user_id', user.id),
+      supabase.from('debts').select('balance, account_id, paid_off').eq('user_id', user.id),
     ])
     setAssets(a || []); setInvestments(inv || []); setIncome(inc || [])
-    setLoans(ln || []); setExpenses(exp || [])
+    setLoans(ln || []); setExpenses(exp || []); setDebts(dbt || [])
     setLoading(false)
   }
   useEffect(() => { load() }, [user.id])
@@ -84,8 +86,12 @@ export default function NetWorth() {
   // card overspending already shows up as that account's own debt (acctDebt below), so folding
   // income-minus-expenses in here too would double-count the same signal. No accounts set up
   // yet means $0 cash, not a guess.
+  // Debts from Loans & Debts (credit cards, student loans, etc.). Cards linked to an
+  // account are skipped — their balance is already counted in acctDebt above.
+  const otherDebt    = debts.filter(d => !d.paid_off && !d.account_id).reduce((s, d) => s + Number(d.balance || 0), 0)
+
   const cashPosition = acctAssets
-  const netWorth     = cashPosition + physicalAssets + portValue + moneyLent - moneyOwed - acctDebt
+  const netWorth     = cashPosition + physicalAssets + portValue + moneyLent - moneyOwed - acctDebt - otherDebt
 
   // ── Net worth over time ─────────────────────────────────────────────────
   // No historical snapshots exist — reconstructed from data already on hand
@@ -111,6 +117,7 @@ export default function NetWorth() {
   const breakdown = [
     { label: 'Bank Accounts',     value: acctAssets,     Icon: Landmark,   show: acctAssets > 0 },
     { label: 'Credit Card Debt',  value: -acctDebt,      Icon: CreditCard, show: acctDebt > 0, negative: true },
+    { label: 'Loans & Debts',     value: -otherDebt,     Icon: HandCoins,  show: otherDebt > 0, negative: true },
     { label: 'Investments',       value: portValue,      Icon: TrendingUp, show: true },
     { label: 'Physical Assets',   value: physicalAssets, Icon: Package,    show: true },
     { label: 'Money Lent Out',    value: moneyLent,      Icon: HandCoins,  show: true },

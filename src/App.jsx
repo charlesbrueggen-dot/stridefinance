@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useState, useEffect, createContext, useContext, lazy, Suspense } from 'react'
 import { supabase } from './lib/supabase'
 import Layout from './components/Layout'
@@ -19,6 +19,7 @@ const PAGE_LOADERS = {
   Analytics:     () => import('./pages/Analytics'),
   Goals:         () => import('./pages/Goals'),
   Loans:         () => import('./pages/Loans'),
+  Retirement:    () => import('./pages/Retirement'),
   Subscriptions: () => import('./pages/Subscriptions'),
   AICoach:       () => import('./pages/AICoach'),
   Settings:      () => import('./pages/Settings'),
@@ -32,11 +33,30 @@ const Investments        = lazy(PAGE_LOADERS.Investments)
 const Analytics          = lazy(PAGE_LOADERS.Analytics)
 const Goals              = lazy(PAGE_LOADERS.Goals)
 const Loans              = lazy(PAGE_LOADERS.Loans)
+const Retirement         = lazy(PAGE_LOADERS.Retirement)
 const Subscriptions      = lazy(PAGE_LOADERS.Subscriptions)
 const AICoach            = lazy(PAGE_LOADERS.AICoach)
 const Settings           = lazy(PAGE_LOADERS.Settings)
 const Success            = lazy(() => import('./pages/success'))
 const Cancel             = lazy(() => import('./pages/cancel'))
+const ResetPassword      = lazy(() => import('./pages/ResetPassword'))
+
+// "look" = the overall visual style. 'modern' (default) is the neutral white-card design;
+// 'classic' brings back the original California-blue glass look. Stored per browser and
+// switchable in Settings → Appearance, so the redesign can be undone with one click.
+export const LOOK_KEY = 'stride-look'
+
+// When Supabase opens the app from a password-reset email it fires PASSWORD_RECOVERY.
+// If the email link landed on the home page instead of /reset-password (e.g. the reset
+// URL isn't on Supabase's allowed-redirect list yet), send the user there anyway.
+function RecoveryRedirect({ active }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  useEffect(() => {
+    if (active && location.pathname !== '/reset-password') navigate('/reset-password', { replace: true })
+  }, [active, location.pathname, navigate])
+  return null
+}
 
 export const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
@@ -67,6 +87,8 @@ export default function App() {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [dark, setDark] = useState(() => localStorage.getItem('stride-dark') === 'true')
+  const [look, setLook] = useState(() => localStorage.getItem(LOOK_KEY) || 'modern')
+  const [recovering, setRecovering] = useState(false)
 
   useEffect(() => {
     if (dark) document.documentElement.classList.add('dark')
@@ -76,16 +98,22 @@ export default function App() {
     // this meta tag, so it has to flip with the in-app toggle or it stays the
     // light-mode blue even when the rest of the app has gone dark.
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', dark ? '#000000' : '#185894')
-  }, [dark])
+    if (meta) meta.setAttribute('content', dark ? '#000000' : look === 'classic' ? '#185894' : '#f5f7fa')
+  }, [dark, look])
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('classic', look === 'classic')
+    localStorage.setItem(LOOK_KEY, look)
+  }, [look])
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null)
       setLoading(false)
     })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null)
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true)
     })
     return () => subscription.unsubscribe()
   }, [])
@@ -109,9 +137,11 @@ export default function App() {
   return (
     <AuthContext.Provider value={{ user, loading }}>
       <BrowserRouter>
+        <RecoveryRedirect active={recovering} />
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/auth" element={user && !loading ? <Navigate to="/" replace /> : <Auth />} />
+            <Route path="/reset-password" element={<ResetPassword onDone={() => setRecovering(false)} />} />
 
             {/* Payment result pages — outside Layout so no nav/sidebar */}
             <Route path="/success" element={<ProtectedRoute><Success /></ProtectedRoute>} />
@@ -120,7 +150,7 @@ export default function App() {
             <Route path="/" element={
               <ProtectedRoute>
                 <TransactionProvider userId={user?.id}>
-                  <Layout dark={dark} setDark={setDark} />
+                  <Layout dark={dark} setDark={setDark} look={look} setLook={setLook} />
                 </TransactionProvider>
               </ProtectedRoute>
             }>
@@ -133,6 +163,7 @@ export default function App() {
               <Route path="analytics" element={<Analytics />} />
               <Route path="goals" element={<Goals />} />
               <Route path="loans" element={<Loans />} />
+              <Route path="retirement" element={<Retirement />} />
               <Route path="subscriptions" element={<Subscriptions />} />
               <Route path="coach" element={<AICoach />} />
               <Route path="settings" element={<Settings />} />

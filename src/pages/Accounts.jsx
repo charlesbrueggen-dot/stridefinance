@@ -961,7 +961,7 @@ export default function Accounts() {
                   {CARD_COLORS.map(c => (
                     <button key={c} type="button" onClick={() => setAccForm(f => ({ ...f, color: c }))}
                       className="w-8 h-8 rounded-full border-2 transition-transform hover:scale-110"
-                      style={{ background: c, borderColor: accForm.color === c ? '#fff' : 'transparent' }} />
+                      style={{ background: c, borderColor: accForm.color === c ? 'var(--text-primary)' : 'transparent' }} />
                   ))}
                 </div>
               </div>

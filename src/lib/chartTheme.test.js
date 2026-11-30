@@ -25,8 +25,8 @@ describe('pieCellOpacity', () => {
 })
 
 describe('pieStrokeProps', () => {
-  it('uses a black divider in light mode so it reads against the all-blue palette', () => {
-    expect(pieStrokeProps(false).stroke).toBe('#000')
+  it('uses the theme divider variable in light mode (black in Classic, card white in Clean)', () => {
+    expect(pieStrokeProps(false).stroke).toBe('var(--pie-divider)')
   })
 
   it('uses the card-matching divider in dark mode', () => {

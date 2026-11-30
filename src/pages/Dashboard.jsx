@@ -20,6 +20,10 @@ import InsightsCard from '../components/InsightsCard'
 import { buildInsights } from '../lib/insights'
 import { useSubscriptions, daysUntil } from '../hooks/useSubscriptions'
 import { useIsPro } from '../hooks/useIsPro'
+import SafeToSpendCard from '../components/SafeToSpendCard'
+import MonthlyRecap from '../components/MonthlyRecap'
+import { computeSafeToSpend } from '../lib/safeToSpend'
+import { buildMonthlyRecap, prevMonthKey } from '../lib/monthlyRecap'
 
 const SAVINGS_RATE_MONTHS = 6
 
@@ -48,6 +52,8 @@ export default function Dashboard() {
   const [expenses, setExpenses] = useState([])
   const [goals,    setGoals]    = useState([])
   const [budgets,  setBudgets]  = useState([])
+  const [debts,    setDebts]    = useState([])
+  const [debtPays, setDebtPays] = useState([])
   const [loading,  setLoading]  = useState(true)
   const dark = useDarkMode()
   const [pieActiveIndex, setPieActiveIndex] = useState(null)
@@ -70,16 +76,21 @@ export default function Dashboard() {
 
   useEffect(() => {
     const load = async () => {
-      const [{ data: inc }, { data: exp }, { data: gls }, { data: bud }] = await Promise.all([
+      const monthStart = new Date().toLocaleDateString('en-CA').slice(0, 7) + '-01'
+      const [{ data: inc }, { data: exp }, { data: gls }, { data: bud }, { data: dbt }, { data: pays }] = await Promise.all([
         supabase.from('income').select('*').eq('user_id', user.id),
         supabase.from('expenses').select('*').eq('user_id', user.id),
         supabase.from('goals').select('*').eq('user_id', user.id),
         supabase.from('budgets').select('*').eq('user_id', user.id),
+        supabase.from('debts').select('id, name, balance, minimum_payment, due_day, paid_off').eq('user_id', user.id).eq('paid_off', false),
+        supabase.from('debt_payments').select('debt_id, paid_on, amount').eq('user_id', user.id).gte('paid_on', monthStart),
       ])
       setIncome(inc || [])
       setExpenses(exp || [])
       setGoals(gls || [])
       setBudgets(bud || [])
+      setDebts(dbt || [])
+      setDebtPays(pays || [])
       setLoading(false)
     }
     load()
@@ -129,6 +140,30 @@ export default function Dashboard() {
   const activeSubs = useMemo(() => trackedSubs.filter(s => s.status === 'active'), [trackedSubs])
   const renewingSoonSubs   = useMemo(() => activeSubs.filter(s => { const d = daysUntil(s.next_billing_date); return d !== null && d <= 7 }), [activeSubs])
   const priceIncreasedSubs = useMemo(() => activeSubs.filter(s => s.previous_amount != null), [activeSubs])
+  // ── Safe to Spend (current month) + last month's recap ──────────────────
+  const goalsPrefKey = `stride-sts-goals-${user.id}`
+  const [includeGoals, setIncludeGoals] = useState(() => {
+    try { const v = localStorage.getItem(goalsPrefKey); return v == null ? null : v === '1' } catch { return null }
+  })
+  const toggleGoals = on => {
+    setIncludeGoals(on)
+    try { localStorage.setItem(goalsPrefKey, on ? '1' : '0') } catch { /* private mode */ }
+  }
+  const safeToSpend = useMemo(() => computeSafeToSpend({
+    manualIncome: income, bankIncome: incomeTxns, allIncome, allExpenses,
+    trackedSubs, debts, debtPayments: debtPays, goals, includeGoals,
+  }), [income, incomeTxns, allIncome, allExpenses, trackedSubs, debts, debtPays, goals, includeGoals])
+
+  const recap = useMemo(() => buildMonthlyRecap({
+    month: prevMonthKey(monthKeyNow()),
+    allIncome,
+    allExpenses: [
+      ...expenses,
+      ...expenseTxns.map(t => ({ amount: t.amount, date: t.date, description: t.merchant || t.description, category: t.category || 'Wants', subcategory: t.subcategory })),
+    ],
+    budgets,
+  }), [allIncome, expenses, expenseTxns, budgets])
+
   const insights = useMemo(
     () => buildInsights({ allExpenses, viewMonth, goals, activeSubs, savingsPct }),
     [allExpenses, viewMonth, goals, activeSubs, savingsPct]
@@ -152,7 +187,7 @@ export default function Dashboard() {
   const surplus = totalIncome - totalExpenses
 
   const pieTooltip = (
-    <Tooltip formatter={v => fmt(v)} contentStyle={{ background: dark ? '#111' : '#fff', border: '1px solid var(--card-border)', borderRadius: 10, color: 'var(--positive)', fontSize: 13 }} itemStyle={{ color: 'var(--positive)' }} labelStyle={{ color: 'var(--positive)' }} />
+    <Tooltip formatter={v => fmt(v)} contentStyle={{ background: 'var(--modal-bg)', border: '1px solid var(--card-border)', borderRadius: 10, color: 'var(--text-primary)', fontSize: 13 }} itemStyle={{ color: 'var(--text-primary)' }} labelStyle={{ color: 'var(--text-muted)' }} />
   )
 
   if (loading) return <PageSkeleton />
@@ -185,30 +220,23 @@ export default function Dashboard() {
         </div>
       </PageHeader>
 
+      {/* ── SAFE TO SPEND + LAST MONTH'S RECAP ── */}
+      <SafeToSpendCard data={safeToSpend} onToggleGoals={toggleGoals} />
+      <MonthlyRecap recap={recap} storageKey={`stride-recap-hidden-${user.id}`} />
+
       {/* ── AI COACH BANNER ── */}
       <Link to="/coach" className="no-underline block mb-5">
-        <div
-          className="rounded-2xl p-4 flex items-center justify-between cursor-pointer transition-transform hover:-translate-y-0.5"
-          style={{
-            background: dark
-              ? 'linear-gradient(135deg, #064e3b 0%, #065f46 100%)'
-              : 'linear-gradient(135deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.12) 100%)',
-            border: dark ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.4)',
-          }}
-        >
+        <div className="coach-callout rounded-2xl p-4 flex items-center justify-between cursor-pointer transition-transform hover:-translate-y-0.5">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full flex items-center justify-center text-lg font-black flex-shrink-0"
-              style={{ background: dark ? '#10b981' : 'rgba(255,255,255,0.9)', color: dark ? '#000' : '#1a5a94' }}>
+            <div className="coach-chip w-10 h-10 rounded-full flex items-center justify-center text-lg font-black flex-shrink-0">
               <Sparkle size={18} />
             </div>
             <div>
-              <p className="font-black text-sm" style={{ color: dark ? '#10b981' : '#fff' }}>Stride Coach</p>
-              <p className="text-xs" style={{ color: dark ? '#34d399' : 'rgba(255,255,255,0.75)' }}>
-                Your AI finance coach is ready · ask it anything
-              </p>
+              <p className="coach-title font-black text-sm">Stride Coach</p>
+              <p className="coach-sub text-xs">Your AI finance coach is ready · your chats are saved</p>
             </div>
           </div>
-          <ArrowRight size={18} style={{ color: dark ? '#10b981' : 'rgba(255,255,255,0.8)' }} />
+          <ArrowRight size={18} className="coach-title" />
         </div>
       </Link>
 
