@@ -534,3 +534,92 @@ create policy "Users manage own or household transactions" on account_transactio
 drop policy if exists "Users manage own budgets" on budgets;
 create policy "Users manage own or household budgets" on budgets for all
   using (auth.uid() = user_id or user_id in (select my_household_user_ids()));
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- DEBTS, AI COACH HISTORY, RETIREMENT PLANNER (added 2026-11-29)
+-- debts: credit cards, student loans and other real debts (the older `loans` table
+-- stays as the person-to-person IOU tracker). debt_payments: payment log per debt.
+-- coach_conversations/coach_messages: saved AI Coach chats. retirement_plans: one
+-- saved set of Retirement Planner inputs per user.
+-- ─────────────────────────────────────────────────────────────────────────────
+create table if not exists debts (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
+  kind text not null check (kind in ('credit_card','student_loan','auto_loan','mortgage','personal_loan','medical','other')),
+  name text not null,
+  lender text,
+  balance numeric(12,2) not null default 0,
+  original_balance numeric(12,2),
+  apr numeric(6,3) not null default 0,
+  minimum_payment numeric(12,2) not null default 0,
+  due_day int check (due_day between 1 and 31),
+  credit_limit numeric(12,2),
+  promo_apr numeric(6,3),
+  promo_end_date date,
+  annual_fee numeric(10,2),
+  account_id uuid references accounts(id) on delete set null,
+  loan_type text,
+  repayment_plan text,
+  loan_status text,
+  forgiveness_program text,
+  qualifying_payments int not null default 0,
+  start_date date,
+  term_months int,
+  notes text,
+  paid_off boolean not null default false,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+alter table debts enable row level security;
+create policy "Users manage own debts" on debts for all
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create index if not exists debts_user_idx on debts(user_id);
+
+create table if not exists debt_payments (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
+  debt_id uuid references debts(id) on delete cascade not null,
+  amount numeric(12,2) not null check (amount > 0),
+  paid_on date not null default current_date,
+  counts_toward_forgiveness boolean not null default false,
+  note text,
+  created_at timestamptz default now()
+);
+alter table debt_payments enable row level security;
+create policy "Users manage own debt payments" on debt_payments for all
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create index if not exists debt_payments_debt_idx on debt_payments(debt_id, paid_on desc);
+
+create table if not exists coach_conversations (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
+  title text not null default 'New chat',
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+alter table coach_conversations enable row level security;
+create policy "Users manage own coach conversations" on coach_conversations for all
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create index if not exists coach_conversations_user_idx on coach_conversations(user_id, updated_at desc);
+
+create table if not exists coach_messages (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
+  conversation_id uuid references coach_conversations(id) on delete cascade not null,
+  role text not null check (role in ('user','assistant')),
+  content text not null,
+  created_at timestamptz default now()
+);
+alter table coach_messages enable row level security;
+create policy "Users manage own coach messages" on coach_messages for all
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create index if not exists coach_messages_conv_idx on coach_messages(conversation_id, created_at);
+
+create table if not exists retirement_plans (
+  user_id uuid primary key references auth.users(id) on delete cascade default auth.uid(),
+  inputs jsonb not null default '{}'::jsonb,
+  updated_at timestamptz default now()
+);
+alter table retirement_plans enable row level security;
+create policy "Users manage own retirement plan" on retirement_plans for all
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);

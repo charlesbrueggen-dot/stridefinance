@@ -20,10 +20,14 @@
       // .dark body styles) are correct immediately on cold launch, instead of
       // flashing light-mode blue and then flipping dark a moment later.
       (function () {
+        var meta = document.querySelector('meta[name="theme-color"]');
+        var classic = localStorage.getItem('stride-look') === 'classic';
+        if (classic) document.documentElement.classList.add('classic');
         if (localStorage.getItem('stride-dark') === 'true') {
           document.documentElement.classList.add('dark');
-          var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute('content', '#000000');
+        } else if (!classic && meta) {
+          meta.setAttribute('content', '#f5f7fa');
         }
       })();
     </script>

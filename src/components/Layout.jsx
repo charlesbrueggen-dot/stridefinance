@@ -3,7 +3,7 @@ import { Outlet, useLocation, Link } from 'react-router-dom'
 import {
   LayoutDashboard, Sparkle, ArrowUpRight, ArrowDownRight, DollarSign,
   Landmark, PieChart, BarChart3, Target, HandCoins, Repeat, Moon, Sun, X,
-  MoreHorizontal, Settings as SettingsIcon, AlertTriangle, RefreshCw,
+  MoreHorizontal, Settings as SettingsIcon, AlertTriangle, RefreshCw, Sunset,
 } from 'lucide-react'
 import { useAuth } from '../App'
 import { useTransactions } from '../hooks/useTransactions'
@@ -36,6 +36,7 @@ const NAV_SECTIONS = [
       { path: '/goals', label: 'Goals & Budgets', Icon: Target },
       { path: '/investments', label: 'Investments', Icon: PieChart },
       { path: '/loans', label: 'Loans & Debts', Icon: HandCoins },
+      { path: '/retirement', label: 'Retirement', Icon: Sunset },
     ],
   },
 ]
@@ -56,6 +57,7 @@ const MORE_ITEMS = [
   { path: '/investments', label: 'Investments', Icon: PieChart },
   { path: '/subscriptions', label: 'Subscriptions', Icon: Repeat },
   { path: '/loans', label: 'Loans & Debts', Icon: HandCoins },
+  { path: '/retirement', label: 'Retirement', Icon: Sunset },
   { path: '/settings', label: 'Settings', Icon: SettingsIcon },
 ]
 
@@ -87,7 +89,7 @@ function SidebarNetWorth() {
   )
 }
 
-export default function Layout({ dark, setDark }) {
+export default function Layout({ dark, setDark, look, setLook }) {
   const [moreOpen, setMoreOpen] = useState(false)
   const { user } = useAuth()
   const location = useLocation()
@@ -135,27 +137,14 @@ export default function Layout({ dark, setDark }) {
 
           {/* AI Coach — pinned callout */}
           <Link to="/coach" className="no-underline block mt-5">
-            <div
-              className="rounded-2xl p-3.5 transition-transform hover:-translate-y-0.5"
-              style={{
-                background: dark
-                  ? 'linear-gradient(135deg, #064e3b 0%, #065f46 100%)'
-                  : 'linear-gradient(135deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.1) 100%)',
-                border: onCoach
-                  ? (dark ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.7)')
-                  : (dark ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.35)'),
-              }}
-            >
+            <div className={`coach-callout rounded-2xl p-3.5 transition-transform hover:-translate-y-0.5 ${onCoach ? 'coach-callout-active' : ''}`}>
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
-                  style={{ background: dark ? '#10b981' : 'rgba(255,255,255,0.9)', color: dark ? '#000' : '#1a5a94' }}>
+                <div className="coach-chip w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0">
                   <Sparkle size={16} />
                 </div>
                 <div className="min-w-0">
-                  <p className="font-black text-xs" style={{ color: dark ? '#10b981' : '#fff' }}>Stride Coach</p>
-                  <p className="text-xs truncate" style={{ color: dark ? '#34d399' : 'rgba(255,255,255,0.7)' }}>
-                    Ask your AI coach
-                  </p>
+                  <p className="coach-title font-black text-xs">Stride Coach</p>
+                  <p className="coach-sub text-xs truncate">Ask your AI coach</p>
                 </div>
               </div>
             </div>
@@ -244,9 +233,9 @@ export default function Layout({ dark, setDark }) {
               <span className={coach ? 'flex items-center justify-center rounded-full' : ''}
                 style={coach ? {
                   width: 34, height: 34, marginTop: -14,
-                  background: dark ? '#10b981' : 'rgba(255,255,255,0.92)',
-                  color: dark ? '#000' : '#1a5a94',
-                  border: dark ? '2px solid #064e3b' : '2px solid rgba(255,255,255,0.5)',
+                  background: 'var(--coach-chip-bg)',
+                  color: 'var(--coach-chip-text)',
+                  border: '2px solid var(--coach-fab-ring)',
                   boxShadow: '0 4px 14px var(--shadow-color)',
                 } : undefined}>
                 <item.Icon size={coach ? 17 : 19} />
@@ -290,7 +279,7 @@ export default function Layout({ dark, setDark }) {
             </div>
           )}
           <div className="page-enter" key={location.pathname}>
-            <Outlet context={{ dark, setDark }} />
+            <Outlet context={{ dark, setDark, look, setLook }} />
           </div>
         </div>
       </main>

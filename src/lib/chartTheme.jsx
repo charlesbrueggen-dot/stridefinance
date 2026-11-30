@@ -25,7 +25,9 @@ export const sortByValueDesc = (data) => [...data].sort((a, b) => b.value - a.va
 // border only exists on hover. Black divides the blue slices clearly in every state; dark
 // mode's near-black card already contrasts fine against the green palette, so it's unchanged.
 export const pieStrokeProps = (dark) => ({
-  stroke: dark ? 'var(--card-bg-solid)' : '#000',
+  // Light mode reads --pie-divider: black in the Classic blue look (see above), the white
+  // card color in the Clean look where slices already sit on white.
+  stroke: dark ? 'var(--card-bg-solid)' : 'var(--pie-divider)',
   strokeWidth: 1.5,
 })
 

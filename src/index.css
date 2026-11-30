@@ -2,8 +2,155 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── STRIDE LIGHT MODE ── California Blue bg, white text */
+/* ═══════════════════════════════════════════════════════════════════════════
+   THEMES
+   Two "looks" × light/dark. The look is a class on <html>, set in App.jsx and in
+   index.html before first paint (Settings → Appearance → Style):
+     • Clean   (default, no class)      — white cards, dark text, one blue accent;
+                                          dark mode is black with white text.
+     • Classic (html.classic)           — the original California-blue glass look;
+                                          dark mode is black & emerald.
+   To drop the redesign entirely, make 'classic' the default in App.jsx (LOOK_KEY).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── CLEAN · LIGHT ── */
 :root {
+  --page-bg: #f5f7fa;
+  --card-bg: #ffffff;
+  --card-bg-solid: #ffffff;
+  --card-border: #e4e8ee;
+  --text-primary: #0f172a;
+  --text-muted: #64748b;
+  --accent: #1f6fb2;
+  --accent-hover: #185894;
+  --accent-text: #1f6fb2;
+  --nav-bg: #ffffff;
+  --input-bg: #f8fafc;
+  --input-border: #d5dbe3;
+  --btn-primary-bg: #1f6fb2;
+  --btn-primary-hover: #185894;
+  --btn-primary-text: #ffffff;
+  --btn-primary-border: #1f6fb2;
+  --progress-track: #e8edf3;
+  --modal-bg: #ffffff;
+  --shadow-color: rgba(15,23,42,0.08);
+  --card-shadow: 0 1px 2px rgba(15,23,42,0.04), 0 4px 12px rgba(15,23,42,0.04);
+  --card-blur: none;
+
+  --positive: #047857;
+  --positive-strong: #065f46;
+  --positive-bg: #dcfce7;
+  --negative: #b91c1c;
+  --negative-strong: #991b1b;
+  --negative-bg: #fee2e2;
+  --warning: #b45309;
+  --warning-strong: #92400e;
+  --warning-bg: #fef3c7;
+  --info: #1d4ed8;
+  --info-strong: #1e3a8a;
+  --info-bg: #dbeafe;
+
+  --nav-item-active: rgba(31,111,178,0.09);
+  --nav-item-hover: rgba(15,23,42,0.04);
+  --nav-soft: #f1f4f8;
+  --skeleton-bg: #edf1f5;
+  --skeleton-shine: rgba(255,255,255,0.85);
+  --logo-bg: #ffffff;
+  --logo-border: var(--card-border);
+
+  --focus-ring: rgba(31,111,178,0.18);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='%2364748b' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+  --option-bg: #ffffff;
+  --option-text: #0f172a;
+  --seg-active-bg: #1f6fb2;
+  --seg-active-text: #ffffff;
+  --pie-divider: #ffffff;
+  --auth-bg: var(--page-bg);
+
+  --coach-bg: linear-gradient(135deg, #e8f2fb 0%, #f3f8fd 100%);
+  --coach-border: #cfe1f2;
+  --coach-border-active: #1f6fb2;
+  --coach-chip-bg: #1f6fb2;
+  --coach-chip-text: #ffffff;
+  --coach-title: #0f2a44;
+  --coach-sub: #4b6a88;
+  --coach-fab-ring: #ffffff;
+  --bubble-user-bg: #1f6fb2;
+  --bubble-user-text: #ffffff;
+  --coach-avatar-bg: #ffffff;
+  --coach-avatar-border: var(--card-border);
+}
+
+/* ── CLEAN · DARK ── */
+.dark {
+  --page-bg: #000000;
+  --card-bg: #0e1012;
+  --card-bg-solid: #14171a;
+  --card-border: #1f2428;
+  --text-primary: #f3f4f6;
+  --text-muted: #9ca3af;
+  --accent: #10b981;
+  --accent-hover: #059669;
+  --accent-text: #34d399;
+  --nav-bg: #070809;
+  --input-bg: #121518;
+  --input-border: #2a3036;
+  --btn-primary-bg: #10b981;
+  --btn-primary-hover: #059669;
+  --btn-primary-text: #04140e;
+  --btn-primary-border: #10b981;
+  --progress-track: #1f2428;
+  --modal-bg: #0e1012;
+  --shadow-color: rgba(0,0,0,0.5);
+  --card-shadow: none;
+  --card-blur: none;
+
+  --positive: #34d399;
+  --positive-strong: #34d399;
+  --positive-bg: rgba(16,185,129,0.15);
+  --negative: #f87171;
+  --negative-strong: #f87171;
+  --negative-bg: rgba(239,68,68,0.15);
+  --warning: #fbbf24;
+  --warning-strong: #fbbf24;
+  --warning-bg: rgba(245,158,11,0.13);
+  --info: #60a5fa;
+  --info-strong: #60a5fa;
+  --info-bg: rgba(59,130,246,0.14);
+
+  --nav-item-active: rgba(16,185,129,0.12);
+  --nav-item-hover: rgba(255,255,255,0.04);
+  --nav-soft: rgba(255,255,255,0.06);
+  --skeleton-bg: #15191c;
+  --skeleton-shine: rgba(255,255,255,0.05);
+  --logo-bg: #000000;
+  --logo-border: var(--card-border);
+
+  --focus-ring: rgba(16,185,129,0.2);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='%239ca3af' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+  --option-bg: #0e1012;
+  --option-text: #f3f4f6;
+  --seg-active-bg: #10b981;
+  --seg-active-text: #04140e;
+  --pie-divider: var(--card-bg-solid);
+  --auth-bg: var(--page-bg);
+
+  --coach-bg: linear-gradient(135deg, #0b1f18 0%, #0e1412 100%);
+  --coach-border: #1d3b30;
+  --coach-border-active: #10b981;
+  --coach-chip-bg: #10b981;
+  --coach-chip-text: #04140e;
+  --coach-title: #f3f4f6;
+  --coach-sub: #9ca3af;
+  --coach-fab-ring: #000000;
+  --bubble-user-bg: #10b981;
+  --bubble-user-text: #04140e;
+  --coach-avatar-bg: #111417;
+  --coach-avatar-border: #1f2a26;
+}
+
+/* ── CLASSIC · LIGHT ── California Blue bg, white text (the original look) */
+:root.classic {
   --page-bg: #2a7ab8;
   --card-bg: rgba(255,255,255,0.13);
   --card-bg-solid: #1e6aa8;
@@ -23,14 +170,11 @@
   --progress-track: rgba(255,255,255,0.18);
   --modal-bg: #1a5a94;
   --shadow-color: rgba(0,0,0,0.2);
+  --card-shadow: 0 4px 24px var(--shadow-color);
+  --card-blur: blur(14px);
 
   /* Status/badge colors, tuned for contrast against the blue card/page — NOT the
-     plain Tailwind 500-shades (those are designed for white backgrounds and read
-     almost invisibly here). --positive/--negative/--warning pair with the matching
-     -bg for pill-style badges (solid pastel chip + dark saturated text). The
-     -strong variants are for bare status text with no chip behind it — dark enough
-     to read on the blue card, but kept at a rich 800/900 shade rather than
-     near-black so they still look like a color instead of a smudge. */
+     plain Tailwind 500-shades (those read almost invisibly here). */
   --positive: #047857;
   --positive-strong: #064e3b;
   --positive-bg: #d1fae5;
@@ -44,21 +188,39 @@
   --info-strong: #1e3a8a;
   --info-bg: #dbeafe;
 
-  /* Layout-shell tints — same white-overlay values the old top-nav used inline */
   --nav-item-active: rgba(255,255,255,0.18);
   --nav-item-hover: rgba(255,255,255,0.08);
   --nav-soft: rgba(255,255,255,0.1);
+  --skeleton-bg: var(--input-bg);
   --skeleton-shine: rgba(255,255,255,0.22);
-
-  /* Merchant logo chip (MerchantLogo.jsx) — white fill so favicons designed for a
-     light background render correctly; a plain white square/ring reads fine here
-     since the page itself is blue, not black. */
   --logo-bg: #ffffff;
   --logo-border: var(--card-border);
+
+  --focus-ring: rgba(255,255,255,0.1);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='rgba(255,255,255,0.65)' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+  --option-bg: #1a5a94;
+  --option-text: #ffffff;
+  --seg-active-bg: var(--text-primary);
+  --seg-active-text: var(--page-bg);
+  --pie-divider: #000;
+  --auth-bg: linear-gradient(145deg, #1a5a94 0%, #2a7ab8 50%, #3a8acc 100%);
+
+  --coach-bg: linear-gradient(135deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.12) 100%);
+  --coach-border: rgba(255,255,255,0.4);
+  --coach-border-active: rgba(255,255,255,0.7);
+  --coach-chip-bg: rgba(255,255,255,0.9);
+  --coach-chip-text: #1a5a94;
+  --coach-title: #ffffff;
+  --coach-sub: rgba(255,255,255,0.75);
+  --coach-fab-ring: rgba(255,255,255,0.5);
+  --bubble-user-bg: rgba(255,255,255,0.9);
+  --bubble-user-text: #1a3a6b;
+  --coach-avatar-bg: rgba(255,255,255,0.9);
+  --coach-avatar-border: rgba(255,255,255,0.4);
 }
 
-/* ── STRIDE DARK MODE ── Black bg, emerald green text */
-.dark {
+/* ── CLASSIC · DARK ── Black bg, emerald green text (the original dark mode) */
+:root.classic.dark {
   --page-bg: #000000;
   --card-bg: #0d0d0d;
   --card-bg-solid: #111111;
@@ -78,6 +240,8 @@
   --progress-track: #1a2e1a;
   --modal-bg: #080808;
   --shadow-color: rgba(16,185,129,0.06);
+  --card-shadow: 0 4px 24px var(--shadow-color);
+  --card-blur: none;
 
   --positive: #10b981;
   --positive-strong: #10b981;
@@ -95,15 +259,37 @@
   --nav-item-active: rgba(16,185,129,0.14);
   --nav-item-hover: rgba(16,185,129,0.06);
   --nav-soft: rgba(16,185,129,0.1);
+  --skeleton-bg: var(--input-bg);
   --skeleton-shine: rgba(16,185,129,0.08);
-
-  /* A plain white logo chip reads as a glaring white square against the black
-     page here, so dark mode swaps it for a black fill with a green accent ring
-     instead — most real favicons are already high-contrast icons designed to
-     work in a browser tab regardless of theme, so black behind them is safe. */
   --logo-bg: #000000;
   --logo-border: var(--accent);
+
+  --focus-ring: rgba(16,185,129,0.15);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='%2310b981' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+  --option-bg: #0d0d0d;
+  --option-text: #10b981;
+  --seg-active-bg: var(--text-primary);
+  --seg-active-text: var(--page-bg);
+  --pie-divider: var(--card-bg-solid);
+  --auth-bg: var(--page-bg);
+
+  --coach-bg: linear-gradient(135deg, #064e3b 0%, #065f46 100%);
+  --coach-border: #10b981;
+  --coach-border-active: #10b981;
+  --coach-chip-bg: #10b981;
+  --coach-chip-text: #000000;
+  --coach-title: #10b981;
+  --coach-sub: #34d399;
+  --coach-fab-ring: #064e3b;
+  --bubble-user-bg: #10b981;
+  --bubble-user-text: #000000;
+  --coach-avatar-bg: #0d0d0d;
+  --coach-avatar-border: #10b981;
 }
+
+/* Clean look: lighter headline weight. Every page uses Tailwind's font-black (900);
+   polished finance apps use bold (700). Classic keeps 900. */
+:root:not(.classic) .font-black { font-weight: 700; letter-spacing: -0.01em; }
 
 body {
   background-color: var(--page-bg);
@@ -121,14 +307,9 @@ body {
   background-color: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: 18px;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 4px 24px var(--shadow-color);
-}
-
-.dark .card {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  backdrop-filter: var(--card-blur);
+  -webkit-backdrop-filter: var(--card-blur);
+  box-shadow: var(--card-shadow);
 }
 
 /* Clickable cards get a gentle lift instead of the old opacity fade */
@@ -163,31 +344,22 @@ body {
 }
 .input-field:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(255,255,255,0.1);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
-.dark .input-field:focus {
-  box-shadow: 0 0 0 3px rgba(16,185,129,0.15);
-}
+.input-field:disabled { opacity: 0.6; cursor: not-allowed; }
 .input-field::placeholder { color: var(--text-muted); opacity: 0.65; }
 
 select.input-field {
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='rgba(255,255,255,0.65)' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+  background-image: var(--select-arrow);
   background-repeat: no-repeat;
   background-position: right 12px center;
   padding-right: 32px;
   cursor: pointer;
 }
-.dark select.input-field {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='%2310b981' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
-}
 select.input-field option {
-  background-color: #1a5a94;
-  color: #ffffff;
-}
-.dark select.input-field option {
-  background-color: #0d0d0d;
-  color: #10b981;
+  background-color: var(--option-bg);
+  color: var(--option-text);
 }
 
 .btn-primary {
@@ -295,7 +467,9 @@ input[type="range"] {
    wrapper into the containing block for its position:fixed descendants, which
    made modal overlays center on the tall page instead of the screen — showing
    up "below" the viewport whenever the user had scrolled. */
-.page-enter { animation: page-fade 0.3s ease both; }
+/* 'backwards' (not 'both'): once the fade finishes the animation stops applying, so the
+   wrapper no longer forms a stacking context and modals (z-50) can cover the nav bars. */
+.page-enter { animation: page-fade 0.3s ease backwards; }
 @keyframes page-fade {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -324,11 +498,11 @@ input[type="range"] {
 }
 .seg-tab:hover { color: var(--text-primary); }
 .seg-tab-active {
-  background: var(--text-primary);
-  color: var(--page-bg);
-  border-color: var(--text-primary);
+  background: var(--seg-active-bg);
+  color: var(--seg-active-text);
+  border-color: var(--seg-active-bg);
 }
-.seg-tab-active:hover { color: var(--page-bg); }
+.seg-tab-active:hover { color: var(--seg-active-text); }
 
 /* Icon chip — small rounded square holding an icon at the left of rows/cards */
 .icon-chip {
@@ -425,7 +599,7 @@ input[type="range"] {
 .skeleton {
   position: relative;
   overflow: hidden;
-  background: var(--input-bg);
+  background: var(--skeleton-bg);
   border-radius: 10px;
 }
 .skeleton::after {
@@ -450,3 +624,29 @@ input[type="range"] {
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--card-border); border-radius: 99px; }
+
+/* ── Theme-aware pieces that used to hard-code colors per mode ─────────────── */
+.auth-bg { background: var(--auth-bg); }
+
+.coach-callout {
+  background: var(--coach-bg);
+  border: 1px solid var(--coach-border);
+}
+.coach-callout-active { border-color: var(--coach-border-active); }
+.coach-chip { background: var(--coach-chip-bg); color: var(--coach-chip-text); }
+.coach-title { color: var(--coach-title); }
+.coach-sub { color: var(--coach-sub); }
+.coach-avatar { background: var(--coach-avatar-bg); border: 2px solid var(--coach-avatar-border); }
+
+.bubble-user {
+  background: var(--bubble-user-bg);
+  color: var(--bubble-user-text);
+  font-weight: 600;
+  border-radius: 18px 18px 4px 18px;
+}
+.bubble-coach {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  color: var(--text-primary);
+  border-radius: 18px 18px 18px 4px;
+}

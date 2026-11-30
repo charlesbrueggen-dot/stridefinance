@@ -23,6 +23,7 @@ const CLEAR_DATA_TABLES = [
   'income', 'expenses', 'investments', 'loans', 'goals', 'assets',
   'account_transactions', 'accounts', 'balance', 'balance_accounts', 'balance_gains',
   'tracked_subscriptions',
+  'debt_payments', 'debts', 'coach_messages', 'coach_conversations', 'retirement_plans',
 ]
 const CLEAR_CONFIRM_PHRASE = 'DELETE'
 // DEV-TESTING-TOGGLE: gates the local "give Pro for free" preview below.
@@ -56,7 +57,7 @@ function SettingsRow({ label, sub, children }) {
 export default function Settings() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const { dark, setDark } = useOutletContext()
+  const { dark, setDark, look, setLook } = useOutletContext()
 
   const [realIsPro, setRealIsPro] = useState(false)
   const [proLoading, setProLoading] = useState(true)
@@ -223,10 +224,26 @@ export default function Settings() {
       <PageHeader title="Settings" subtitle="Appearance, account, and your data" />
 
       <SettingsSection Icon={Palette} title="Appearance">
-        <SettingsRow label="Theme" sub={dark ? 'Dark — black & emerald' : 'Light — California blue'}>
+        <SettingsRow label="Theme" sub={dark ? 'Dark mode' : 'Light mode'}>
           <button onClick={() => setDark(!dark)} className="btn-secondary text-sm">
             {dark ? <Sun size={15} /> : <Moon size={15} />} Switch to {dark ? 'light' : 'dark'}
           </button>
+        </SettingsRow>
+        <SettingsRow label="Style"
+          sub={look === 'classic'
+            ? 'Classic — the original California-blue glass look (dark mode: black & emerald)'
+            : 'Clean — white cards and dark text (dark mode: black with white text)'}>
+          <div className="flex rounded-xl p-1" style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
+            {[['modern', 'Clean'], ['classic', 'Classic']].map(([v, label]) => (
+              <button key={v} onClick={() => setLook(v)}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+                style={look === v
+                  ? { background: 'var(--card-bg-solid)', color: 'var(--text-primary)', boxShadow: '0 1px 3px var(--shadow-color)' }
+                  : { color: 'var(--text-muted)' }}>
+                {label}
+              </button>
+            ))}
+          </div>
         </SettingsRow>
       </SettingsSection>
 
