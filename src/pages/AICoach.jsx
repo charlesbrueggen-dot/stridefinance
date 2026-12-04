@@ -321,8 +321,8 @@ export default function AICoach() {
                   <form key={c.id} onSubmit={e => { e.preventDefault(); renameConversation(c.id, renameText) }} className="flex items-center gap-1 px-1 py-1">
                     <input autoFocus className="input-field" style={{ padding: '5px 8px', fontSize: 13 }} value={renameText}
                       onChange={e => setRenameText(e.target.value)} onKeyDown={e => e.key === 'Escape' && setRenamingId(null)} />
-                    <button type="submit" className="text-muted hover:text-primary p-1"><Check size={14} /></button>
-                    <button type="button" onClick={() => setRenamingId(null)} className="text-muted hover:text-primary p-1"><X size={14} /></button>
+                    <button type="submit" aria-label="Save name" className="text-muted hover:text-primary p-1"><Check size={14} /></button>
+                    <button type="button" onClick={() => setRenamingId(null)} aria-label="Cancel" className="text-muted hover:text-primary p-1"><X size={14} /></button>
                   </form>
                 )
               }

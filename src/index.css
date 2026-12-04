@@ -937,7 +937,9 @@ input[type="range"] {
 
 /* ── Money + dashboard hero ───────────────────────────────────────────────── */
 /* Cents sit smaller and quieter than the dollars ($1,240.50). */
-.money-cents { font-size: 0.6em; font-weight: 500; color: var(--text-muted); letter-spacing: 0; }
+.money-cents { font-size: 0.86em; font-weight: 500; color: var(--text-muted); letter-spacing: 0; }
+.money-hero .money-cents { font-size: 0.55em; }
+.stat-value .money-cents { font-size: 0.7em; }
 .money-hero {
   font-size: clamp(44px, 9vw, 68px);
   font-weight: 700;

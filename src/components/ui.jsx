@@ -92,17 +92,13 @@ export function SegTabs({ tabs, active, onChange, small }) {
   )
 }
 
-/** Friendly empty state used inside cards. */
+/** Empty state used inside cards: a quiet icon, one line of title, one of help. */
 export function EmptyState({ Icon, title, sub, children }) {
   return (
     <div className="text-center py-10 px-4">
-      {Icon && (
-        <div className="icon-chip mx-auto mb-3" style={{ width: 52, height: 52, borderRadius: 16 }}>
-          <Icon size={24} />
-        </div>
-      )}
-      <p className="font-bold text-primary">{title}</p>
-      {sub && <p className="text-muted text-sm mt-1 max-w-xs mx-auto">{sub}</p>}
+      {Icon && <Icon size={24} className="mx-auto mb-3 text-muted" aria-hidden="true" />}
+      <p className="font-semibold text-primary">{title}</p>
+      {sub && <p className="text-muted text-sm mt-1.5 max-w-xs mx-auto leading-relaxed">{sub}</p>}
       {children && <div className="mt-4 flex justify-center gap-3 flex-wrap">{children}</div>}
     </div>
   )
@@ -112,7 +108,7 @@ export function EmptyState({ Icon, title, sub, children }) {
 export function SectionTitle({ children, right }) {
   return (
     <div className="flex items-center justify-between mb-3 mt-6">
-      <h2 className="text-xs font-extrabold text-muted uppercase tracking-widest flex items-center gap-1.5">{children}</h2>
+      <h2 className="section-heading flex items-center gap-1.5">{children}</h2>
       {right}
     </div>
   )
@@ -123,33 +119,31 @@ export function Sk({ w = '100%', h = 14, className = '', style }) {
   return <div className={`skeleton ${className}`} style={{ width: w, height: h, ...style }} />
 }
 
-/** Full-page skeleton shown while a page's data loads. */
+/** Full-page skeleton shown while a page's data loads. Mirrors the real layout:
+ *  title (or big hero number), one strip of metrics, then a list. */
 export function PageSkeleton({ stats = 4, hero = true }) {
   return (
-    <div className="page-enter">
-      <div className="mb-6">
-        <Sk w={180} h={26} className="mb-2" />
-        <Sk w={260} h={13} />
+    <div className="page-enter" aria-busy="true" aria-label="Loading">
+      <div className="mb-10">
+        <Sk w={160} h={14} className="mb-3" />
+        <Sk w={hero ? 260 : 200} h={hero ? 52 : 28} className="mb-3" />
+        <Sk w={280} h={14} />
       </div>
-      {hero && (
-        <div className="card p-5 mb-4">
-          <Sk w={120} h={12} className="mb-3" />
-          <Sk w={200} h={32} className="mb-2" />
-          <Sk w={160} h={12} />
+      {stats > 0 && (
+        <div className="card grid grid-cols-2 lg:grid-cols-4 stat-strip mb-10">
+          {Array.from({ length: stats }).map((_, i) => (
+            <div key={i} className="p-5">
+              <Sk w="50%" h={12} className="mb-3" />
+              <Sk w="75%" h={22} />
+            </div>
+          ))}
         </div>
       )}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        {Array.from({ length: stats }).map((_, i) => (
-          <div key={i} className="card p-4">
-            <Sk w="60%" h={11} className="mb-2.5" />
-            <Sk w="80%" h={22} />
-          </div>
-        ))}
-      </div>
-      <div className="card p-5">
+      <Sk w={140} h={14} className="mb-3" />
+      <div className="card px-5 py-1">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="flex items-center gap-3 py-3">
-            <Sk w={40} h={40} style={{ borderRadius: 12, flexShrink: 0 }} />
+          <div key={i} className="flex items-center gap-3 py-3.5" style={{ borderBottom: i < 3 ? '1px solid var(--card-border)' : undefined }}>
+            <Sk w={32} h={32} style={{ borderRadius: 8, flexShrink: 0 }} />
             <div className="flex-1">
               <Sk w="45%" h={13} className="mb-2" />
               <Sk w="28%" h={11} />

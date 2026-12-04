@@ -115,7 +115,7 @@ export default function UnderConstruction({ children }) {
         </g>
       </svg>
 
-      <h2 className="text-xl font-black text-primary mb-2">Accounts is under construction</h2>
+      <h1 className="text-xl font-black text-primary mb-2">Accounts is under construction</h1>
       <p className="text-muted text-sm mb-8 max-w-xs">We're building something great here. Check back soon.</p>
 
       <form onSubmit={handleSubmit} className="flex flex-col items-center gap-1.5">

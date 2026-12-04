@@ -42,14 +42,14 @@ export default function Success() {
         <>
           <div className="w-10 h-10 border-4 border-t-transparent rounded-full animate-spin mb-6"
             style={{ borderColor: '#10b981', borderTopColor: 'transparent' }} />
-          <h2 className="text-xl font-black text-primary">Activating your Pro account…</h2>
+          <h1 className="text-xl font-black text-primary">Activating your Pro account…</h1>
           <p className="text-muted text-sm mt-2">Just a moment</p>
         </>
       )}
       {status === 'success' && (
         <>
           <div className="flex justify-center mb-4 text-primary"><PartyPopper size={52} /></div>
-          <h2 className="text-2xl font-black text-primary mb-2">You're Pro!</h2>
+          <h1 className="text-2xl font-black text-primary mb-2">Welcome to Pro</h1>
           <p className="text-muted text-sm mb-8">Coach and the rest of Pro are ready to use.</p>
           <button onClick={() => navigate('/coach')} className="btn-primary px-8">
             Open AI Coach <ArrowRight size={16} />
@@ -59,7 +59,7 @@ export default function Success() {
       {status === 'error' && (
         <>
           <div className="flex justify-center mb-4" style={{ color: 'var(--negative-strong)' }}><AlertTriangle size={52} /></div>
-          <h2 className="text-xl font-black text-primary mb-2">We couldn't turn on Pro yet</h2>
+          <h1 className="text-xl font-black text-primary mb-2">We couldn't turn on Pro yet</h1>
           <p className="text-muted text-sm mb-2">Your payment went through. Contact support and we'll turn on Pro for you.</p>
           {errorDetail && (
             <p className="text-xs font-mono mb-6 px-4 py-2 rounded-lg"

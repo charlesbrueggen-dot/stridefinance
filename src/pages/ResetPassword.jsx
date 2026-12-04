@@ -44,20 +44,20 @@ export default function ResetPassword({ onDone }) {
           ) : done ? (
             <div className="text-center">
               <CheckCircle2 size={40} className="mx-auto mb-3" style={{ color: 'var(--positive)' }} />
-              <p className="font-black text-primary text-lg mb-1">Password updated</p>
+              <h1 className="font-black text-primary text-lg mb-1">Password updated</h1>
               <p className="text-muted text-sm mb-6">You're signed in with your new password.</p>
               <button onClick={() => navigate('/', { replace: true })} className="btn-primary w-full justify-center py-3">Go to my dashboard</button>
             </div>
           ) : !user ? (
             <div className="text-center">
               <KeyRound size={36} className="mx-auto mb-3 text-muted" />
-              <p className="font-black text-primary text-lg mb-1">This link has expired</p>
+              <h1 className="font-black text-primary text-lg mb-1">This link has expired</h1>
               <p className="text-muted text-sm mb-6">Reset links work once and only for a short time. Request a new one from the sign-in page.</p>
               <button onClick={() => navigate('/auth', { replace: true })} className="btn-primary w-full justify-center py-3">Back to sign in</button>
             </div>
           ) : (
             <form onSubmit={submit}>
-              <p className="font-black text-primary text-lg">Choose a new password</p>
+              <h1 className="font-black text-primary text-lg">Choose a new password</h1>
               <p className="text-muted text-sm mt-1 mb-6">For {user.email}</p>
               <div className="mb-4">
                 <label className="label">New password</label>

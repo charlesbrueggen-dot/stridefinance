@@ -140,7 +140,7 @@ export default function DebtDetailModal({ debt, userId, onClose, onEdit, onChang
           </div>
           <div className="flex items-center gap-1 flex-shrink-0">
             <button onClick={onEdit} className="btn-secondary text-xs" style={{ padding: '6px 10px' }}><Pencil size={13} /> Edit</button>
-            <button onClick={onClose} className="text-muted hover:text-primary p-1"><X size={20} /></button>
+            <button onClick={onClose} aria-label="Close" className="text-muted hover:text-primary p-1"><X size={20} /></button>
           </div>
         </div>
 

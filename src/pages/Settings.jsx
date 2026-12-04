@@ -463,7 +463,7 @@ export default function Settings() {
               <p className="font-black text-lg flex items-center gap-2">
                 <FlaskConical size={18} /> Unlock Pro (testing)
               </p>
-              <button onClick={closeProPasswordModal} className="text-muted hover:text-primary"><X size={20} /></button>
+              <button onClick={closeProPasswordModal} aria-label="Close" className="text-muted hover:text-primary"><X size={20} /></button>
             </div>
             <p className="text-muted text-sm mb-4">
               Enter the dev password to preview Pro features locally, without paying.

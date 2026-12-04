@@ -83,7 +83,7 @@ export default function DebtFormModal({ userId, debt, defaultKind = 'credit_card
       <div className="modal-box" style={{ maxWidth: 600 }} onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
           <p className="font-black text-lg text-primary">{debt ? `Edit ${DEBT_KINDS[kind].label}` : 'Add a debt'}</p>
-          <button onClick={onClose} className="text-muted hover:text-primary"><X size={20} /></button>
+          <button onClick={onClose} aria-label="Close" className="text-muted hover:text-primary"><X size={20} /></button>
         </div>
 
         {!debt && (
