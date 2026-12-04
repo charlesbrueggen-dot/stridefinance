@@ -558,6 +558,9 @@ input[type="range"] {
   .pro-lock[data-tip]:hover::after { opacity: 1; transform: translate(-50%, 0); }
 }
 
+/* Locked "more insights" teasers (src/components/FreeInsightCard.jsx) */
+.free-insight-blur { filter: blur(4px); user-select: none; pointer-events: none; }
+
 /* ── Expandable transaction row (src/components/TransactionRow.jsx) ───────── */
 .txn-row-list { border-bottom: 1px solid var(--card-border); }
 .txn-row-list:last-child { border-bottom: none; }

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import ProLock, { ProBadge, useProLocked } from '../components/ProLock'
 import { useUpgrade } from '../components/UpgradeModal'
+import FreeInsightCard from '../components/FreeInsightCard'
 import { pieStrokeProps, PIE_COLORS_LIGHT, PIE_COLORS_DARK, renderActivePieSector, pieCellOpacity, sortByValueDesc } from '../lib/chartTheme'
 import { fmtCurrency as fmt } from '../lib/format'
 import { useDarkMode } from '../hooks/useDarkMode'
@@ -74,13 +75,15 @@ export default function Dashboard() {
   const dark = useDarkMode()
   const [pieActiveIndex, setPieActiveIndex] = useState(null)
   const [spendActiveIndex, setSpendActiveIndex] = useState(null)
-  const { expenseTxns, incomeTxns, accounts } = useTransactions()
+  const { expenseTxns, incomeTxns, accounts, loading: txLoading } = useTransactions()
   const { tracked: trackedSubs } = useSubscriptions(user?.id)
   const { isPro } = useIsPro(user.id)
   const [addMenuOpen, setAddMenuOpen] = useState(false)
   const [openActivityKey, setOpenActivityKey] = useState(null) // which Recent Activity row is expanded
   const proLocked = useProLocked()
   const { openUpgrade } = useUpgrade()
+  // Spending rows for the free insight (imported/synced + manual entries).
+  const insightRows = useMemo(() => [...expenseTxns, ...expenses], [expenseTxns, expenses])
   const addMenuRef = useRef(null)
   const [viewMonth, setViewMonth] = useState(monthKeyNow())
   const isCurrentMonth = viewMonth === monthKeyNow()
@@ -271,6 +274,9 @@ export default function Dashboard() {
         </div>
       </Link>
       </ProLock>
+
+      {/* ── FREE AI INSIGHT (free users only; Pro users have the full Coach) ── */}
+      {proLocked && !txLoading && <FreeInsightCard userId={user.id} rows={insightRows} />}
 
       {/* ── SUBSCRIPTION ALERTS ── */}
       {(renewingSoonSubs.length > 0 || priceIncreasedSubs.length > 0) && (

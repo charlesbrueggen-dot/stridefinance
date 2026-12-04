@@ -53,6 +53,16 @@ describe('findRecurringCharges', () => {
     for (const r of found) expect(r.nextChargeDate >= FIXTURE_TODAY).toBe(true)
   })
 
+  it('leaves out charges that seem to have stopped, unless asked', () => {
+    const old = [
+      { kind: 'expense', description: 'OLD GYM', amount: 30, date: '2026-01-10' },
+      { kind: 'expense', description: 'OLD GYM', amount: 30, date: '2026-02-10' },
+      { kind: 'expense', description: 'OLD GYM', amount: 30, date: '2026-03-10' },
+    ]
+    expect(findRecurringCharges(old, { today: FIXTURE_TODAY })).toEqual([])
+    expect(findRecurringCharges(old, { today: FIXTURE_TODAY, includeStopped: true })).toHaveLength(1)
+  })
+
   it('returns an empty list for no data', () => {
     expect(findRecurringCharges([])).toEqual([])
     expect(findRecurringCharges(null)).toEqual([])

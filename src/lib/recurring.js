@@ -301,9 +301,14 @@ function median(nums) {
 // options.includeLikely: include 2-charge "likely" matches (default true).
 //   Single one-off charges ("possible") are never returned — there's no way
 //   to predict a next date from one data point.
-export function findRecurringCharges(rows, { today = localToday(), includeLikely = true } = {}) {
+// options.includeStopped: also return charges that seem to have stopped
+//   (no charge for over two cycles). Default false — "you're paying X" must
+//   not count something the user already cancelled.
+const STOPPED_AFTER_DAYS = { weekly: 21, monthly: 62, yearly: 400 }
+export function findRecurringCharges(rows, { today = localToday(), includeLikely = true, includeStopped = false } = {}) {
   return detectRecurring(rows, { today })
     .filter(d => d.confidence === 'confirmed' || (includeLikely && d.confidence === 'likely'))
+    .filter(d => includeStopped || -daysUntil(d.lastDate, today) <= STOPPED_AFTER_DAYS[d.frequency])
     .map(d => {
       return {
         merchant:       d.name,
