@@ -64,6 +64,13 @@
   --option-text: #0f172a;
   --seg-active-bg: #1f6fb2;
   --seg-active-text: #ffffff;
+  --cal-sub: #f59e0b;            /* bill calendar dots */
+  --cal-bill: #e5484d;
+  --cal-income: #10b981;
+  --swipe-edit-bg: #1f6fb2;      /* the app's main blue */
+  --swipe-edit-text: #ffffff;
+  --swipe-delete-bg: #d4595b;    /* a softer red than --negative */
+  --swipe-delete-text: #ffffff;
   --pie-divider: #ffffff;
   --auth-bg: var(--page-bg);
 
@@ -132,6 +139,13 @@
   --option-text: #f3f4f6;
   --seg-active-bg: #10b981;
   --seg-active-text: #04140e;
+  --cal-sub: #fbbf24;
+  --cal-bill: #f87171;
+  --cal-income: #34d399;
+  --swipe-edit-bg: #1d4f7c;      /* main blue, toned down for black */
+  --swipe-edit-text: #e6f0fa;
+  --swipe-delete-bg: #7a2e30;    /* muted red, no glare on black */
+  --swipe-delete-text: #fde4e4;
   --pie-divider: var(--card-bg-solid);
   --auth-bg: var(--page-bg);
 
@@ -349,6 +363,21 @@ body {
 .input-field:disabled { opacity: 0.6; cursor: not-allowed; }
 .input-field::placeholder { color: var(--text-muted); opacity: 0.65; }
 
+/* iPhone Safari draws date inputs wider than the box, centers the text and
+   collapses the height when empty. Make them behave like every other field. */
+input[type="date"].input-field,
+input[type="month"].input-field {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 42px;
+  text-align: left;
+}
+input[type="date"].input-field::-webkit-date-and-time-value,
+input[type="month"].input-field::-webkit-date-and-time-value { text-align: left; margin: 0; }
+
 select.input-field {
   appearance: none;
   background-image: var(--select-arrow);
@@ -504,6 +533,28 @@ input[type="range"] {
 }
 .seg-tab-active:hover { color: var(--seg-active-text); }
 
+/* A row of pill buttons that stays on ONE line and scrolls sideways when it
+   doesn't fit (used by SegTabs and every filter-pill row). The negative margin
+   + padding lets the row scroll right up to the screen edge on phones. */
+.pill-scroll {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  margin-left: -16px;
+  margin-right: -16px;
+  padding: 2px 16px;
+  scroll-padding-inline: 16px;
+}
+.pill-scroll::-webkit-scrollbar { display: none; }
+@media (min-width: 1024px) {
+  .pill-scroll { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+}
+.pill-scroll > * { flex-shrink: 0; }
+
 /* Icon chip — small rounded square holding an icon at the left of rows/cards */
 .icon-chip {
   width: 40px;
@@ -633,6 +684,41 @@ input[type="range"] {
   .txn-row-details, .txn-row-card .txn-row-details { margin-left: 0; grid-template-columns: 1fr 1fr; }
 }
 .txn-row-detail dd { margin: 2px 0 0; }
+.txn-row-detail dd { overflow-wrap: anywhere; }
+/* Small status pills under a transaction's name (Synced, auto, card…) */
+.txn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 700;
+  padding: 3px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Swipe-to-reveal Edit / Delete (src/components/SwipeableRow.jsx) ─────── */
+.swipe-content { transition: transform 0.2s ease; }
+.swipe-actions { transition: opacity 0.12s ease; }
+.swipe-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transition: transform 0.12s ease;
+}
+.swipe-btn:active { transform: scale(0.96); }
+.swipe-btn-edit   { background: var(--swipe-edit-bg);   color: var(--swipe-edit-text); }
+.swipe-btn-delete { background: var(--swipe-delete-bg); color: var(--swipe-delete-text); }
+@media (prefers-reduced-motion: reduce) {
+  .swipe-content, .swipe-actions { transition: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .txn-row-panel, .txn-row-chevron { transition: none; }
 }
@@ -757,4 +843,10 @@ input[type="range"] {
   border: 1px solid var(--card-border);
   color: var(--text-primary);
   border-radius: 18px 18px 18px 4px;
+}
+
+/* iPhone zooms the whole page in when you tap a text box whose font is under
+   16px. Keep form fields at 16px on touch screens so that never happens. */
+@media (pointer: coarse) {
+  input.input-field, select.input-field, textarea.input-field { font-size: 16px !important; }
 }

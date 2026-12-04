@@ -4,13 +4,17 @@ import { useAuth } from '../App'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 import { PieChart as PieChartIcon, Landmark, Repeat, DollarSign, Banknote, X, Pencil, Trash2 } from 'lucide-react'
 import { pieStrokeProps, PIE_COLORS_LIGHT, PIE_COLORS_DARK, renderActivePieSector, pieCellOpacity, sortByValueDesc } from '../lib/chartTheme'
-import { fmtCurrency as fmt } from '../lib/format'
+import { fmtCurrency as fmt, fmtDate, localDateKey, plural } from '../lib/format'
 import { detectBankIncomeFrequencies } from '../lib/incomeFrequency'
 import { useDarkMode } from '../hooks/useDarkMode'
 import { PageHeader, StatCard, EmptyState, PageSkeleton } from '../components/ui'
+import MerchantLogo from '../components/MerchantLogo'
+import SwipeableRow from '../components/SwipeableRow'
+import TransactionRow from '../components/TransactionRow'
+import { buildTxnDetails } from '../lib/txnDetails'
 
 const QUICK_AMOUNTS = [1, 5, 10, 50, 100, 500]
-const today = () => new Date().toISOString().split('T')[0]
+const today = () => localDateKey()
 
 const FREQUENCY_OPTIONS = [
   { value: 'one-time',  label: 'One-Time',  icon: '1×' },
@@ -35,6 +39,7 @@ export default function Income() {
   const dark = useDarkMode()
   const [pieActiveIndex, setPieActiveIndex] = useState(null)
   const [search, setSearch] = useState('')
+  const [openKey, setOpenKey] = useState(null) // which income row is expanded
 
   const load = async () => {
     const [{ data: manualData }, { data: bankData }] = await Promise.all([
@@ -204,28 +209,25 @@ export default function Income() {
       {shownBankIncome.length > 0 && (
         <div className="mb-4">
           <h2 className="font-bold text-primary mb-3 text-sm uppercase tracking-wider flex items-center gap-1.5"><Landmark size={14} /> Bank Income</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {shownBankIncome.map(item => (
-              <div key={item.id} className="card p-4">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center font-bold"
-                      style={{ background: 'var(--positive-bg)', border: '1px solid var(--positive)', color: 'var(--positive)' }}>
-                      <Landmark size={18} />
-                    </div>
-                    <div>
-                      <p className="font-bold text-primary">{item.source || item.description}</p>
-                      <span className="text-xs px-2 py-0.5 rounded-full font-semibold"
-                        style={{ background: 'var(--positive-bg)', color: 'var(--positive)' }}>
-                        Auto-synced
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <p className="text-2xl font-black text-primary">{fmt(item.amount)}</p>
-                <p className="text-muted text-sm mt-1">{item.date}</p>
-              </div>
-            ))}
+          <div className="space-y-2">
+            {shownBankIncome.map(item => {
+              const key = `bank-${item.id}`
+              const open = openKey === key
+              const amountText = `+${fmt(item.amount)}`
+              const title = item.description || item.source || 'Income'
+              return (
+                <TransactionRow key={key} variant="card"
+                  expanded={open} onToggle={() => setOpenKey(open ? null : key)}
+                  logo={<MerchantLogo name={item.merchant || title} FallbackIcon={Landmark} size={36}
+                    fallbackBg="var(--positive-bg)" fallbackColor="var(--positive)" />}
+                  title={title}
+                  meta={<>{fmtDate(item.date)}{item.source && item.source !== title ? ` · ${item.source}` : ''}</>}
+                  badges={<span className="txn-badge" title="Synced from your bank" aria-label="Synced" style={{ background: 'var(--positive-bg)', color: 'var(--positive)' }}><Landmark size={10} /></span>}
+                  amountText={amountText} amountColor="var(--positive-strong)"
+                  details={buildTxnDetails({ ...item, kind: 'income' }, { title, amountText, amountColor: 'var(--positive-strong)' })}
+                />
+              )
+            })}
           </div>
         </div>
       )}
@@ -234,8 +236,8 @@ export default function Income() {
       {shownRecurring.length > 0 && (
         <div className="mb-4">
           <h2 className="font-bold text-primary mb-3 text-sm uppercase tracking-wider flex items-center gap-1.5"><Repeat size={14} /> Recurring Income</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {shownRecurring.map(item => <IncomeCard key={item.id} item={item} onEdit={openEdit} onDelete={handleDelete} />)}
+          <div className="space-y-2">
+            {shownRecurring.map(item => <IncomeRow key={item.id} item={item} onEdit={openEdit} onDelete={handleDelete} open={openKey === `m-${item.id}`} onToggle={o => setOpenKey(o ? null : `m-${item.id}`)} canEdit={item.user_id === user.id || !item.user_id} />)}
           </div>
         </div>
       )}
@@ -244,8 +246,8 @@ export default function Income() {
       {shownOneTime.length > 0 && (
         <div className="mb-4">
           <h2 className="font-bold text-primary mb-3 text-sm uppercase tracking-wider flex items-center gap-1.5"><Banknote size={14} /> One-Time Income</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {shownOneTime.map(item => <IncomeCard key={item.id} item={item} onEdit={openEdit} onDelete={handleDelete} />)}
+          <div className="space-y-2">
+            {shownOneTime.map(item => <IncomeRow key={item.id} item={item} onEdit={openEdit} onDelete={handleDelete} open={openKey === `m-${item.id}`} onToggle={o => setOpenKey(o ? null : `m-${item.id}`)} canEdit={item.user_id === user.id || !item.user_id} />)}
           </div>
         </div>
       )}
@@ -351,37 +353,32 @@ export default function Income() {
   )
 }
 
-function IncomeCard({ item, onEdit, onDelete }) {
+// One manual income entry — same expandable, swipeable row as Accounts/Expenses.
+function IncomeRow({ item, onEdit, onDelete, open, onToggle, canEdit }) {
   const isRecurring = item.frequency && item.frequency !== 'one-time'
-  const frequencyLabel = f => ({ 'one-time': 'One-Time', weekly: 'Weekly', biweekly: 'Bi-Weekly', monthly: 'Monthly' }[f] || 'One-Time')
+  const amountText = `+${fmt(item.amount)}`
+  const details = buildTxnDetails({ ...item, kind: 'income', source_type: 'manual' }, { title: item.source, amountText, amountColor: 'var(--positive-strong)' })
+  if (isRecurring) {
+    details.splice(3, 0, { label: 'Repeats', value: frequencyLabel(item.frequency) })
+    if (item.next_date) details.splice(4, 0, { label: 'Next payment', value: fmtDate(item.next_date) })
+  }
   return (
-    <div className="card p-4">
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-primary"
-            style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
-            {isRecurring ? <Repeat size={18} /> : <DollarSign size={18} />}
-          </div>
-          <div>
-            <p className="font-bold text-primary">{item.source}</p>
-            {isRecurring && (
-              <span className="text-xs px-2 py-0.5 rounded-full font-semibold"
-                style={{ background: 'var(--positive-bg)', color: 'var(--positive)' }}>
-                {frequencyLabel(item.frequency)}
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <button onClick={() => onEdit(item)} className="text-muted hover:text-primary transition-colors"><Pencil size={14} /></button>
-          <button onClick={() => onDelete(item.id)} className="transition-colors" style={{ color: 'var(--negative-strong)' }}><Trash2 size={14} /></button>
-        </div>
-      </div>
-      <p className="text-2xl font-black text-primary">{fmt(item.amount)}</p>
-      <div className="flex items-center gap-2 mt-1 flex-wrap">
-        <p className="text-muted text-sm">{item.date}</p>
-        {isRecurring && item.next_date && <p className="text-xs text-muted">· Next: {item.next_date}</p>}
-      </div>
-    </div>
+    <SwipeableRow onEdit={canEdit ? () => onEdit(item) : undefined} onDelete={canEdit ? () => onDelete(item.id) : undefined}>
+      <TransactionRow variant="card"
+        expanded={open} onToggle={() => onToggle(open)}
+        logo={<MerchantLogo name={item.source} FallbackIcon={isRecurring ? Repeat : DollarSign} size={36}
+          fallbackBg="var(--positive-bg)" fallbackColor="var(--positive)" />}
+        title={item.source}
+        meta={<>{fmtDate(item.date)}{isRecurring && item.next_date ? ` · next ${fmtDate(item.next_date)}` : ''}</>}
+        badges={isRecurring ? <span className="txn-badge" style={{ background: 'var(--positive-bg)', color: 'var(--positive)' }}><Repeat size={10} /> {frequencyLabel(item.frequency)}</span> : null}
+        amountText={amountText} amountColor="var(--positive-strong)"
+        details={details}
+        actions={canEdit ? <>
+          {/* Hidden below lg — swiping the row reveals the same actions there (see SwipeableRow) */}
+          <button onClick={() => onEdit(item)} className="hidden lg:inline-flex text-muted hover:text-primary" aria-label="Edit income"><Pencil size={14} /></button>
+          <button onClick={() => onDelete(item.id)} className="hidden lg:inline-flex text-muted hover:text-red-500" aria-label="Delete income"><Trash2 size={14} /></button>
+        </> : null}
+      />
+    </SwipeableRow>
   )
 }

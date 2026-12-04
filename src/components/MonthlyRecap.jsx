@@ -3,7 +3,7 @@
 // Dismissible per month; a small pill brings it back.
 import { useState } from 'react'
 import { CalendarCheck, X, TrendingDown, TrendingUp, Sparkles, AlertTriangle, CheckCircle2, Info } from 'lucide-react'
-import { fmtCurrency as fmt } from '../lib/format'
+import { fmtCurrency as fmt, plural } from '../lib/format'
 import { monthName } from '../lib/monthlyRecap'
 
 const TONE_ICON = { positive: CheckCircle2, warning: AlertTriangle, negative: AlertTriangle, info: Info }
@@ -47,7 +47,7 @@ export default function MonthlyRecap({ recap, storageKey }) {
     { label: 'Spent', value: fmt(recap.spent), change: <Change pct={recap.spentChangePct} goodWhenDown prev={prevName} />, },
     { label: 'Earned', value: fmt(recap.income), change: <Change pct={recap.incomeChangePct} prev={prevName} /> },
     { label: 'Left over', value: `${recap.net >= 0 ? '+' : '−'}${fmt(Math.abs(recap.net))}`, tone: recap.net < 0 ? 'var(--negative-strong)' : undefined, sub: recap.savingsRate != null ? `${recap.savingsRate}% saved` : '' },
-    { label: 'Daily average', value: fmt(recap.dailyAverage), sub: `${recap.txnCount} purchases` },
+    { label: 'Daily average', value: fmt(recap.dailyAverage), sub: plural(recap.txnCount, 'purchase') },
   ]
 
   return (

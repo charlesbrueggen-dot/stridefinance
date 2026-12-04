@@ -10,11 +10,10 @@ import {
 import ProLock, { ProBadge, useProLocked } from '../components/ProLock'
 import { useUpgrade } from '../components/UpgradeModal'
 import FreeInsightCard from '../components/FreeInsightCard'
-import UpcomingBillsCard from '../components/UpcomingBillsCard'
 import StrideSavingsCard from '../components/StrideSavingsCard'
 import ImportReminderBanner from '../components/ImportReminderBanner'
 import { pieStrokeProps, PIE_COLORS_LIGHT, PIE_COLORS_DARK, renderActivePieSector, pieCellOpacity, sortByValueDesc } from '../lib/chartTheme'
-import { fmtCurrency as fmt } from '../lib/format'
+import { fmtCurrency as fmt, fmtDate, plural } from '../lib/format'
 import { useDarkMode } from '../hooks/useDarkMode'
 import { useTransactions } from '../hooks/useTransactions'
 import { bucketMonthlyTotals, computeSavingsRate } from '../lib/savingsRate'
@@ -312,9 +311,6 @@ export default function Dashboard() {
       {/* ── STRIDE HELPED YOU SAVE (hidden at $0) ── */}
       <StrideSavingsCard />
 
-      {/* ── UPCOMING BILLS & SUBSCRIPTIONS (next 30 days, free + Pro) ── */}
-      <UpcomingBillsCard />
-
       {/* ── GET SET UP CHECKLIST ── */}
       <SetupChecklist
         storageKey={`stride-checklist-dismissed-${user.id}`}
@@ -403,7 +399,7 @@ export default function Dashboard() {
             <p className="font-black text-primary">Spending Breakdown</p>
             <Link to="/analytics" className="text-xs text-muted no-underline hover:text-primary">Details →</Link>
           </div>
-          <p className="text-muted text-xs mb-2">{fmt(totalExpenses)} across {allExpenses.length} entries</p>
+          <p className="text-muted text-xs mb-2">{fmt(totalExpenses)} across {plural(allExpenses.length, 'entry', 'entries')}</p>
           {spendPieData.length > 0 ? (
             <>
               <ResponsiveContainer width="100%" height={190}>
@@ -536,7 +532,7 @@ export default function Dashboard() {
                       fallbackBg={item.kind === 'income' ? 'var(--positive-bg)' : 'var(--negative-bg)'}
                       fallbackColor={item.kind === 'income' ? 'var(--positive)' : 'var(--negative)'} />}
                     title={item.title}
-                    meta={item.date}
+                    meta={fmtDate(item.date)}
                     amountText={amountText}
                     amountColor={amountColor}
                     details={buildTxnDetails(item, { title: item.title, amountText, amountColor })}

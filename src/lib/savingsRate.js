@@ -1,3 +1,4 @@
+import { localDateKey } from './format'
 const MONTH_ABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
 // Buckets income/expense entries (each a { date: 'YYYY-MM-DD', amount }) into the trailing
@@ -37,7 +38,7 @@ export function bucketDailyTotals(income, expenses, days, now = new Date()) {
   const order  = []
   for (let i = days - 1; i >= 0; i--) {
     const d   = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
-    const key = d.toISOString().slice(0, 10)
+    const key = localDateKey(d)
     order.push(key)
     dayMap[key] = { key, label: `${MONTH_ABBR[d.getMonth()]} ${d.getDate()}`, income: 0, expenses: 0 }
   }

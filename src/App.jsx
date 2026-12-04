@@ -130,7 +130,7 @@ export default function App() {
   useEffect(() => {
     if (!user?.id) return
     const key = `stride-last-seen-${user.id}`
-    const today = new Date().toISOString().slice(0, 10)
+    const today = new Date().toLocaleDateString('en-CA') // local day
     try { if (localStorage.getItem(key) === today) return } catch { /* private mode */ }
     supabase.from('user_preferences')
       .upsert({ user_id: user.id, last_seen_at: new Date().toISOString() }, { onConflict: 'user_id' })

@@ -14,21 +14,23 @@ import {
   useSubscriptions, detectRecurring, monthlyEquivalent, daysUntil,
   CATEGORIES, CATEGORY_ICON,
 } from '../hooks/useSubscriptions'
-import { fmtCurrency as fmt } from '../lib/format'
+import { fmtCurrency as fmt, fmtDate, plural } from '../lib/format'
 import { negotiationTips, negotiationCoachPrompt } from '../lib/negotiationTips'
 import ProGate from '../components/ProGate'
 import { PageHeader, EmptyState, PageSkeleton, SegTabs } from '../components/ui'
 import { useIsPro } from '../hooks/useIsPro'
 import MerchantLogo from '../components/MerchantLogo'
 import BillCalendar from '../components/BillCalendar'
+import { calendarKind } from '../lib/billCalendar'
+import { detectBankIncomeSchedules } from '../lib/incomeFrequency'
 
 function RenewalBadge({ date }) {
   const d = daysUntil(date)
   if (d === null) return null
   if (d < 0)  return <span className="text-xs font-bold px-1.5 py-0.5 rounded" style={{ background: 'var(--negative-bg)', color: 'var(--negative)' }}>Overdue {Math.abs(d)}d</span>
   if (d === 0) return <span className="text-xs font-bold px-1.5 py-0.5 rounded" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}>Renews today</span>
-  if (d <= 7)  return <span className="text-xs font-bold px-1.5 py-0.5 rounded" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}>Renews in {d}d</span>
-  return <span className="text-xs text-muted">Renews {new Date(date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+  if (d <= 7)  return <span className="text-xs font-bold px-1.5 py-0.5 rounded whitespace-nowrap" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}>{d === 1 ? 'Renews tomorrow' : `Renews in ${d}d`}</span>
+  return <span className="text-xs text-muted whitespace-nowrap">Renews {fmtDate(date)}</span>
 }
 
 // Thin wrapper over the shared MerchantLogo — keeps every call site below
@@ -60,7 +62,8 @@ export default function Subscriptions() {
   const [editingSub, setEditingSub] = useState(null)
   const [form, setForm] = useState(blankForm())
   const [saving, setSaving] = useState(false)
-  const [tab, setTab] = useState('subs') // 'subs' | 'calendar'
+  // ?tab=calendar (from the bell's "See all upcoming") opens straight on the calendar
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') === 'calendar' ? 'calendar' : 'subs') // 'subs' | 'calendar'
 
   // Recurring expenses/income for the Calendar tab — Subscriptions otherwise only
   // touches account_transactions + tracked_subscriptions, so these are fetched
@@ -71,8 +74,8 @@ export default function Subscriptions() {
     if (!user?.id) return
     const load = async () => {
       const [{ data: exp }, { data: inc }] = await Promise.all([
-        supabase.from('expenses').select('description, amount, next_due').eq('user_id', user.id).eq('recurring', true),
-        supabase.from('income').select('source, amount, next_date').eq('user_id', user.id).neq('frequency', 'one-time'),
+        supabase.from('expenses').select('description, amount, next_due, frequency').eq('user_id', user.id).eq('recurring', true),
+        supabase.from('income').select('source, amount, next_date, frequency').eq('user_id', user.id).neq('frequency', 'one-time'),
       ])
       setRecurringExpenses((exp || []).filter(e => e.next_due))
       setRecurringIncome((inc || []).filter(i => i.next_date))
@@ -113,11 +116,26 @@ export default function Subscriptions() {
     return d !== null && d <= 7
   })
 
+  // Paychecks predicted from regular deposits in linked/imported accounts, so the
+  // calendar shows income even when nothing was entered by hand. A payer that
+  // already has a manual recurring income entry is skipped (no double counting).
+  const bankPaychecks = useMemo(() => {
+    const manualNames = new Set(recurringIncome.map(i => String(i.source || '').trim().toLowerCase()))
+    return detectBankIncomeSchedules(transactions.filter(t => t.kind === 'income'))
+      .filter(p => !manualNames.has(p.label.toLowerCase()))
+  }, [transactions, recurringIncome])
+
   const calendarEvents = useMemo(() => [
-    ...activeSubs.filter(s => s.next_billing_date).map(s => ({ date: s.next_billing_date, label: s.name, amount: s.amount, kind: 'subscription' })),
-    ...recurringExpenses.map(e => ({ date: e.next_due, label: e.description, amount: e.amount, kind: 'expense' })),
-    ...recurringIncome.map(i => ({ date: i.next_date, label: i.source, amount: i.amount, kind: 'income' })),
-  ], [activeSubs, recurringExpenses, recurringIncome])
+    // A tracked "subscription" that's really a bill (category "Bills & Utilities",
+    // or a name like insurance/phone/utilities when left as "Other") is shown as a Bill.
+    ...activeSubs.filter(s => s.next_billing_date).map(s => ({
+      date: s.next_billing_date, label: s.name, amount: s.amount, frequency: s.frequency,
+      kind: calendarKind(s),
+    })),
+    ...recurringExpenses.map(e => ({ date: e.next_due, label: e.description, amount: e.amount, frequency: e.frequency, kind: 'expense' })),
+    ...recurringIncome.map(i => ({ date: i.next_date, label: i.source, amount: i.amount, frequency: i.frequency, kind: 'income' })),
+    ...bankPaychecks.map(p => ({ date: p.nextDate, label: p.label, amount: p.amount, frequency: p.frequency, kind: 'income' })),
+  ], [activeSubs, recurringExpenses, recurringIncome, bankPaychecks])
 
   const openAdd  = () => { setEditingSub(null); setForm(blankForm()); setShowForm(true) }
 
@@ -191,7 +209,7 @@ export default function Subscriptions() {
                   <SubLogo name={d.name} category={d.category} />
                   <div className="min-w-0">
                     <p className="font-semibold text-primary text-sm truncate">{d.name}</p>
-                    <p className="text-xs text-muted truncate">{fmt(d.amount)} · {d.frequency} · est. next {d.nextDate}</p>
+                    <p className="text-xs text-muted truncate">{fmt(d.amount)} · {d.frequency} · next ~{fmtDate(d.nextDate)}</p>
                   </div>
                 </div>
                 <div className="flex gap-2 flex-shrink-0">
@@ -286,7 +304,7 @@ export default function Subscriptions() {
                 ['Monthly equivalent', `${fmt(monthlyEquivalent(detailSub))}/mo`],
                 ['Yearly cost', fmt(monthlyEquivalent(detailSub) * 12)],
                 ['Category', detailSub.category || 'Other'],
-                detailSub.next_billing_date && ['Next billing', new Date(detailSub.next_billing_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })],
+                detailSub.next_billing_date && ['Next billing', fmtDate(detailSub.next_billing_date)],
                 detailSub.last_charge_date && ['Last charge', detailSub.last_charge_date],
                 detailSub.previous_amount != null && ['Previous price', `${fmt(detailSub.previous_amount)} (increased)`],
               ].filter(Boolean).map(([label, value]) => (

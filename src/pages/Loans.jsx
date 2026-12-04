@@ -16,7 +16,7 @@ import {
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../App'
 import { useTransactions } from '../hooks/useTransactions'
-import { fmtCompact, fmtCurrency as fmt } from '../lib/format'
+import { fmtCompact, fmtCurrency as fmt, fmtDate, plural } from '../lib/format'
 import { calcWithInterest } from '../lib/loanMath'
 import {
   DEBT_KINDS, minPaymentOf, monthlyInterest, simulatePlan, utilization, utilizationTone, forgivenessTarget,
@@ -208,14 +208,17 @@ function Overview({ open, cards, students, others, paidOff, totalDebt, totalMin,
       <div className="card p-6">
         <EmptyState Icon={HandCoins} title={paidOff.length ? 'You have no open debts 🎉' : 'Add your debts to get a plan'}
           sub={`${locked ? 'Credit cards, personal loans, medical bills' : 'Credit cards, student loans, car loans'} — add them once and Stride shows what each one really costs and the fastest way out.`}>
-          <div className="flex flex-wrap gap-2 justify-center">
-            <button onClick={() => onAdd('credit_card')} className="btn-primary text-sm"><CreditCard size={14} /> Credit card</button>
-            <button onClick={() => onAdd('student_loan')} className="btn-secondary text-sm"><GraduationCap size={14} /> Student loan{locked && <ProBadge />}</button>
-            <button onClick={() => onAdd(otherKind)} className="btn-secondary text-sm"><Landmark size={14} /> Other loan</button>
+          {/* Equal-width buttons: stacked on phones, one row of three on wider screens; import link underneath */}
+          <div className="flex flex-col items-center w-full">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full max-w-[260px] sm:max-w-lg mx-auto">
+            <button onClick={() => onAdd('credit_card')} className="btn-primary text-sm justify-center w-full whitespace-nowrap"><CreditCard size={14} /> Credit card</button>
+            <button onClick={() => onAdd('student_loan')} className="btn-secondary text-sm justify-center w-full whitespace-nowrap"><GraduationCap size={14} /> Student loan{locked && <ProBadge />}</button>
+            <button onClick={() => onAdd(otherKind)} className="btn-secondary text-sm justify-center w-full whitespace-nowrap"><Landmark size={14} /> Other loan</button>
           </div>
           <button onClick={onConnect} className="text-sm font-bold mt-3 inline-flex items-center gap-1.5" style={{ color: 'var(--accent)' }}>
             Or import them from your bank or loan servicer → {locked && <ProBadge />}
           </button>
+          </div>
         </EmptyState>
       </div>
       </div>
@@ -468,7 +471,7 @@ function PeopleLoans({ userId, loans, reload, showModal, setShowModal }) {
                     </div>
                     <div className="min-w-0">
                       <p className="font-semibold text-primary truncate">{loan.person_name}</p>
-                      <p className="text-xs text-muted">{isLent ? 'You lent' : 'You borrowed'} · {loan.loan_date}</p>
+                      <p className="text-xs text-muted">{isLent ? 'You lent' : 'You borrowed'} · {fmtDate(loan.loan_date)}</p>
                       {loan.interest_rate > 0 && <p className="text-xs text-muted">{loan.interest_rate}% APR · Interest: {fmtCompact(interest)}</p>}
                       {loan.notes && <p className="text-xs text-muted truncate">{loan.notes}</p>}
                     </div>

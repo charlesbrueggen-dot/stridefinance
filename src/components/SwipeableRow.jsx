@@ -1,87 +1,129 @@
 // src/components/SwipeableRow.jsx
-// Wraps a transaction row so swiping left on mobile reveals Edit/Delete
-// buttons underneath — desktop (lg+) ignores touch and renders unchanged.
+// Wraps a transaction row so swiping left on a phone reveals Edit/Delete
+// buttons beside it — desktop (lg+) ignores touch and renders unchanged.
 // Lightweight hand-rolled touch tracking, no new dependency.
+//
+// Things that matter here (all came from testing on an iPhone):
+// • No background of its own. The row inside (a rounded .card) paints itself,
+//   so there's never a square box showing at the card's corners.
+// • The buttons are only put on the page while a row is being swiped or is
+//   open, and stay invisible until the swipe is (almost) all the way open, so
+//   half a "Delete" never peeks out from behind the card.
+// • At rest the row has NO transform / will-change. Giving every row in a long
+//   list its own GPU layer made iOS Safari run out of layer memory and drop
+//   the rows while scrolling — leaving only a column of Edit/Delete buttons.
 import { useRef, useState } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 
-const REVEAL_WIDTH = 132
+const GAP = 6
+const BUTTON_WIDTH = 62
 const SWIPE_THRESHOLD = 40
 
-export default function SwipeableRow({ children, onEdit, onDelete, isLast = false }) {
-  const [dragX, setDragX] = useState(0)
+export default function SwipeableRow({ children, onEdit, onDelete, radius = 18 }) {
+  const buttonCount = (onEdit ? 1 : 0) + (onDelete ? 1 : 0)
+  const revealWidth = buttonCount * (BUTTON_WIDTH + GAP)
+
+  const [offset, setOffset] = useState(0)       // resting position: 0 or -revealWidth
+  const [active, setActive] = useState(false)   // finger down / buttons mounted
   const openRef = useRef(false)
   const startX = useRef(0)
-  const draggingRef = useRef(false)
+  const startY = useRef(0)
+  const axisRef = useRef(null)                  // null | 'x' | 'y' — decided on first move
   const liveXRef = useRef(0)
   const contentRef = useRef(null)
-  const [isDragging, setIsDragging] = useState(false)
+  const actionsRef = useRef(null)
 
-  const close = () => { openRef.current = false; setDragX(0) }
+  const showActions = x => {
+    // Fully hidden until the row is nearly all the way open.
+    if (actionsRef.current) actionsRef.current.style.opacity = Math.abs(x) >= revealWidth * 0.85 ? '1' : '0'
+  }
+
+  const close = () => {
+    openRef.current = false
+    if (contentRef.current) contentRef.current.style.transform = ''
+    setOffset(0); setActive(false)
+  }
+
+  if (!buttonCount) return children
 
   const onTouchStart = e => {
     startX.current = e.touches[0].clientX
-    liveXRef.current = dragX
-    draggingRef.current = true
-    setIsDragging(true)
+    startY.current = e.touches[0].clientY
+    axisRef.current = null
+    liveXRef.current = offset
   }
-  // Mutates the DOM directly instead of going through setState — a state update
-  // (and the re-render it triggers) on every single touchmove event is what made
-  // the drag feel laggy instead of tracking the finger 1:1. Only the resting
-  // position (touchend) goes through React state.
+  // Mutates the DOM directly instead of going through setState on every
+  // touchmove, so the drag tracks the finger 1:1.
   const onTouchMove = e => {
-    if (!draggingRef.current) return
-    const delta = e.touches[0].clientX - startX.current
-    const base = openRef.current ? -REVEAL_WIDTH : 0
-    const next = Math.max(-REVEAL_WIDTH, Math.min(0, base + delta))
+    const dx = e.touches[0].clientX - startX.current
+    const dy = e.touches[0].clientY - startY.current
+    if (axisRef.current === null) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return
+      axisRef.current = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+      if (axisRef.current === 'x') setActive(true)
+    }
+    if (axisRef.current !== 'x') return
+    const base = openRef.current ? -revealWidth : 0
+    const next = Math.max(-revealWidth, Math.min(0, base + dx))
     liveXRef.current = next
-    if (contentRef.current) contentRef.current.style.transform = `translateX(${next}px)`
+    if (contentRef.current) {
+      contentRef.current.style.transition = 'none'
+      contentRef.current.style.transform = `translateX(${next}px)`
+    }
+    showActions(next)
   }
   const onTouchEnd = () => {
-    draggingRef.current = false
-    setIsDragging(false)
+    if (axisRef.current !== 'x') return
     const shouldOpen = liveXRef.current < -SWIPE_THRESHOLD
     openRef.current = shouldOpen
-    setDragX(shouldOpen ? -REVEAL_WIDTH : 0)
+    if (contentRef.current) {
+      contentRef.current.style.transition = ''
+      // Set directly too: if the resting offset didn't change, React won't touch the DOM.
+      contentRef.current.style.transform = shouldOpen ? `translateX(${-revealWidth}px)` : ''
+    }
+    setOffset(shouldOpen ? -revealWidth : 0)
+    showActions(shouldOpen ? -revealWidth : 0)
+    if (!shouldOpen) setActive(false)
   }
 
+  const btnStyle = { width: BUTTON_WIDTH, borderRadius: radius }
+
   return (
-    <div className="relative" style={{ overflow: 'hidden' }}>
-      {/* Action buttons, revealed by the swipe — mobile/touch only */}
-      <div className="absolute inset-y-0 right-0 lg:hidden flex items-stretch gap-1.5 py-2 pr-2"
-        style={{ width: REVEAL_WIDTH, background: 'var(--card-bg-solid)' }}>
-        {onEdit && (
-          <button onClick={() => { onEdit(); close() }}
-            className="flex-1 flex flex-col items-center justify-center gap-0.5 rounded-xl text-white transition-transform active:scale-95"
-            style={{ background: 'var(--info)' }} aria-label="Edit">
-            <Pencil size={16} />
-            <span className="text-[10px] font-bold">Edit</span>
-          </button>
-        )}
-        {onDelete && (
-          <button onClick={() => { onDelete(); close() }}
-            className="flex-1 flex flex-col items-center justify-center gap-0.5 rounded-xl text-white transition-transform active:scale-95"
-            style={{ background: 'var(--negative)' }} aria-label="Delete">
-            <Trash2 size={16} />
-            <span className="text-[10px] font-bold">Delete</span>
-          </button>
-        )}
-      </div>
+    <div className="relative" style={{ overflow: active ? 'hidden' : undefined, borderRadius: radius }}>
+      {active && (
+        <div ref={actionsRef} className="swipe-actions absolute inset-y-0 right-0 lg:hidden flex items-stretch"
+          style={{ gap: GAP, opacity: openRef.current ? 1 : 0 }}>
+          {onEdit && (
+            <button onClick={() => { close(); onEdit() }}
+              className="swipe-btn swipe-btn-edit" style={btnStyle} aria-label="Edit">
+              <Pencil size={16} />
+              <span className="text-[11px] font-bold">Edit</span>
+            </button>
+          )}
+          {onDelete && (
+            <button onClick={() => { close(); onDelete() }}
+              className="swipe-btn swipe-btn-delete" style={btnStyle} aria-label="Delete">
+              <Trash2 size={16} />
+              <span className="text-[11px] font-bold">Delete</span>
+            </button>
+          )}
+        </div>
+      )}
       <div
         ref={contentRef}
+        className="swipe-content"
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchEnd}
+        onClickCapture={e => {
+          // A tap on an open row closes it instead of opening the details.
+          if (openRef.current) { e.stopPropagation(); e.preventDefault(); close() }
+        }}
         style={{
-          transform: `translateX(${dragX}px)`,
-          transition: isDragging ? 'none' : 'transform 0.2s ease',
+          position: 'relative',
+          transform: offset ? `translateX(${offset}px)` : undefined,
           touchAction: 'pan-y',
-          borderBottom: isLast ? 'none' : undefined,
-          // Must be opaque — some row markup (e.g. Expenses.jsx's .list-row) has no
-          // background of its own, so without this the reveal buttons behind show
-          // through at rest instead of staying hidden until actually swiped open.
-          background: 'var(--card-bg-solid)',
-          willChange: 'transform',
         }}
       >
         {children}

@@ -9,6 +9,7 @@ import {
   User, Palette, Database, ShieldCheck, FlaskConical, Users, Copy, Check, LogOut as LeaveIcon, Bell, Mail,
 } from 'lucide-react'
 import { supabase, authHeader } from '../lib/supabase'
+import { fmtDate } from '../lib/format'
 import { useAuth } from '../App'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '../components/ui'
@@ -302,7 +303,7 @@ export default function Settings() {
         <SettingsSection Icon={Bell} title="Notifications">
           <SettingsRow label="Bill & subscription alerts"
             sub={billAlerts.enabled
-              ? 'On: the bell shows charges due in 1–3 days, and Home lists the next 30 days'
+              ? 'On: the bell shows charges due in the next 1–3 days'
               : 'Off: no bell and no upcoming-bills card'}>
             <OnOffToggle label="Bill & subscription alerts" value={billAlerts.enabled} onChange={billAlerts.setEnabled} />
           </SettingsRow>
@@ -376,7 +377,7 @@ export default function Settings() {
                 {members.map(m => (
                   <div key={m.user_id} className="flex justify-between text-sm">
                     <span className="text-primary">{m.user_id === user.id ? `You (${user.email})` : 'Household member'}</span>
-                    <span className="text-muted text-xs">joined {new Date(m.joined_at).toLocaleDateString()}</span>
+                    <span className="text-muted text-xs">joined {fmtDate(new Date(m.joined_at))}</span>
                   </div>
                 ))}
               </div>
@@ -397,7 +398,7 @@ export default function Settings() {
                     <div key={c.id} className="flex items-center justify-between p-2.5 rounded-xl" style={{ border: '1px solid var(--card-border)' }}>
                       <div>
                         <p className="font-mono font-bold text-primary tracking-widest">{c.code}</p>
-                        <p className="text-xs text-muted">Expires {new Date(c.expires_at).toLocaleDateString()}</p>
+                        <p className="text-xs text-muted">Expires {fmtDate(new Date(c.expires_at))}</p>
                       </div>
                       <div className="flex items-center gap-2">
                         <button onClick={() => handleCopyCode(c.code)} className="text-muted hover:text-primary p-1.5">

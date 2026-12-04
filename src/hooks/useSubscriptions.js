@@ -11,7 +11,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import {
-  Clapperboard, Music, Cloud, Gamepad2, Leaf, Newspaper, ShoppingBag, Lock, Repeat,
+  Clapperboard, Music, Cloud, Gamepad2, Leaf, Newspaper, ShoppingBag, Lock, Repeat, Receipt,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { notifyDataChanged } from '../lib/dataEvents'
@@ -34,6 +34,7 @@ export const CATEGORY_ICON = {
   'Reading & News':       Newspaper,
   'Shopping & Delivery':  ShoppingBag,
   'Security & VPN':       Lock,
+  'Bills & Utilities':    Receipt,
   'Other':                Repeat,
 }
 

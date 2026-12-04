@@ -14,13 +14,15 @@ import {
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../App'
 import { useTransactions } from '../hooks/useTransactions'
-import { fmtCurrency as fmt } from '../lib/format'
+import { fmtCurrency as fmt, fmtDate, localDateKey, plural } from '../lib/format'
 import { PageHeader, StatCard, EmptyState, PageSkeleton, SegTabs } from '../components/ui'
 import MerchantLogo from '../components/MerchantLogo'
 import { DATE_RANGE_OPTIONS, inDateRange } from '../lib/dateRange'
 import SwipeableRow from '../components/SwipeableRow'
+import TransactionRow from '../components/TransactionRow'
+import { buildTxnDetails } from '../lib/txnDetails'
 
-const today = () => new Date().toISOString().split('T')[0]
+const today = () => localDateKey()
 const QUICK_AMOUNTS = [1, 5, 10, 50, 100, 500]
 
 const QUICK_CATS = [
@@ -50,12 +52,12 @@ const frequencyLabel = f => ({ none: 'One-Time', weekly: 'Weekly', biweekly: 'Bi
 
 const calcNextDue = (startDate, frequency) => {
   if (!startDate || frequency === 'none') return ''
-  const d = new Date(startDate)
+  const d = new Date(String(startDate).slice(0, 10) + 'T12:00:00')
   if (isNaN(d)) return ''
   if (frequency === 'weekly')   d.setDate(d.getDate() + 7)
   if (frequency === 'biweekly') d.setDate(d.getDate() + 14)
   if (frequency === 'monthly')  d.setMonth(d.getMonth() + 1)
-  return d.toISOString().split('T')[0]
+  return localDateKey(d)
 }
 
 export default function Expenses() {
@@ -69,6 +71,7 @@ export default function Expenses() {
   const [search,   setSearch]   = useState('')
   const [tab,      setTab]      = useState('All')
   const [dateRange, setDateRange] = useState('all')
+  const [openRowKey, setOpenRowKey] = useState(null) // which expense row is expanded
   const [step,     setStep]     = useState(null)
   const [editItem, setEditItem] = useState(null)
   const [form,     setForm]     = useState({
@@ -103,6 +106,9 @@ export default function Expenses() {
       recurring:   false,
       label:       t.label,
       merchant:    t.merchant,
+      card_type:   t.card_type,
+      status:      t.status,
+      source_type: t.source_type,
       card_last4:  t.card_last4,
       account_id:  t.account_id,
       user_id:     t.user_id,
@@ -215,7 +221,7 @@ export default function Expenses() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-        <StatCard label="Total Expenses" value={fmt(totalExpenses)} sub={`${allExpenses.length} entries`} />
+        <StatCard label="Total Expenses" value={fmt(totalExpenses)} sub={plural(allExpenses.length, 'entry', 'entries')} tone="#ef4444" />
         <StatCard label="Needs" value={fmt(needs)} tone="#10b981" />
         <StatCard label="Wants" value={fmt(wants)} tone="#f59e0b" />
         <StatCard label="Savings" value={fmt(savings)} tone="#3b82f6" />
@@ -227,11 +233,11 @@ export default function Expenses() {
           <p className="font-bold text-primary text-sm mb-3 flex items-center gap-1.5"><Clock size={14} /> Upcoming Recurring</p>
           <div className="space-y-2">
             {upcoming.map(e => (
-              <div key={e.id} className="flex justify-between text-sm">
-                <span className="text-muted">{e.description}</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-primary font-medium">{fmt(e.amount)}</span>
-                  <span className="text-muted text-xs">due {e.next_due}</span>
+              <div key={e.id} className="flex justify-between items-center gap-3 text-sm">
+                <span className="text-muted truncate min-w-0">{e.description}</span>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <span className="text-primary font-medium tnum">{fmt(e.amount)}</span>
+                  <span className="text-muted text-xs whitespace-nowrap">due {fmtDate(e.next_due)}</span>
                 </div>
               </div>
             ))}
@@ -242,21 +248,20 @@ export default function Expenses() {
       {/* Source legend */}
       {expenseTxns.length > 0 && (
         <div className="flex gap-3 mb-4 text-xs">
+          {/* Same little badge the rows use */}
           <span className="flex items-center gap-1.5 text-muted">
-            <span className="w-2 h-2 rounded-full inline-block" style={{ background: '#ef4444' }} /> Manual entry
-          </span>
-          <span className="flex items-center gap-1.5 text-muted">
-            <span className="text-blue-500 inline-flex"><CreditCard size={13} /></span> From account
+            <span className="txn-badge" style={{ background: 'var(--info-bg)', color: 'var(--info)' }}><CreditCard size={10} /></span>
+            From a linked account · tap any row for details
           </span>
         </div>
       )}
 
       {/* Filter tabs + search */}
-      <div className="flex flex-wrap items-center gap-2 mb-3">
+      <div className="mb-3">
         <SegTabs tabs={FILTER_TABS} active={tab} onChange={setTab} />
-        <input className="input-field flex-1 text-sm min-w-32" style={{ maxWidth: 280 }} placeholder="Search…"
-          value={search} onChange={e => setSearch(e.target.value)} />
       </div>
+      <input className="input-field text-sm mb-3" placeholder="Search expenses…"
+        value={search} onChange={e => setSearch(e.target.value)} />
       <div className="mb-4">
         <SegTabs small tabs={DATE_RANGE_OPTIONS} active={dateRange} onChange={setDateRange} />
       </div>
@@ -269,62 +274,70 @@ export default function Expenses() {
           </EmptyState>
         </div>
       ) : (
-        <div className="card px-4 py-1">
-          {filtered.map((item, idx) => {
+        <div className="space-y-2">
+          {filtered.map(item => {
             const isRecurring = item.frequency && item.frequency !== 'none'
             const isAccTxn    = item._source === 'account_txn'
             const isOwn       = item.user_id === user.id
+            const rowKey      = `${item._source}-${item.id}`
+            const open        = openRowKey === rowKey
+            const amountText  = `-${fmt(item.amount)}`
+            const amountColor = 'var(--negative-strong)'
+            const details = buildTxnDetails(
+              { ...item, kind: 'expense', source_type: item.source_type || (isAccTxn ? undefined : 'manual') },
+              { title: item.description, accountName: item._account?.name, amountText, amountColor })
+            if (isRecurring) {
+              details.splice(3, 0, { label: 'Repeats', value: frequencyLabel(item.frequency) })
+              if (item.next_due) details.splice(4, 0, { label: 'Next due', value: fmtDate(item.next_due) })
+            }
             return (
-              <SwipeableRow key={`${item._source}-${item.id}`} isLast={idx === filtered.length - 1}
+              <SwipeableRow key={rowKey}
                 onEdit={isOwn ? () => openEdit(item) : undefined} onDelete={isOwn ? () => handleDelete(item) : undefined}>
-              <div className="list-row">
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <MerchantLogo name={item.merchant || item.description} FallbackIcon={isAccTxn ? CreditCard : Receipt} size={36} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                      <p className="font-bold text-primary text-sm truncate flex-1 min-w-0">{item.description}</p>
-                      {isRecurring && (
-                        <span className="text-xs px-2 py-0.5 rounded-full font-semibold flex-shrink-0"
-                          style={{ background: 'var(--positive-bg)', color: 'var(--positive)' }}>
-                          <Repeat size={11} className="inline mr-0.5" /> {frequencyLabel(item.frequency)}
-                        </span>
-                      )}
-                      {isAccTxn && (
-                        <span className="text-xs px-2 py-0.5 rounded-full font-semibold flex-shrink-0"
-                          style={{ background: 'var(--info-bg)', color: 'var(--info)' }}>
-                          <CreditCard size={11} className="inline mr-0.5" /> {item._account?.name || 'Account'}
-                          {item.card_last4 ? ` ··${item.card_last4}` : ''}
-                        </span>
-                      )}
-                      {item.label && (
-                        <span className="text-xs px-2 py-0.5 rounded-full font-semibold flex-shrink-0"
-                          style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)', color: 'var(--text-muted)' }}>
-                          {item.label}
-                        </span>
-                      )}
-                      {!isOwn && (
-                        <span className="text-xs px-2 py-0.5 rounded-full font-semibold flex-shrink-0"
-                          style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)', color: 'var(--text-muted)' }}>
-                          household
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-muted text-xs mt-0.5 truncate">
-                      {item.category} · {item.subcategory} · {item.date}
-                      {isRecurring && item.next_due && <span> · Next: {item.next_due}</span>}
-                      {item.notes && <span> · {item.notes}</span>}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  <p className="font-black text-sm tnum" style={{ color: 'var(--negative-strong)' }}>-{fmt(item.amount)}</p>
-                  {/* Hidden below lg — swiping the row reveals the same actions there (see SwipeableRow) */}
-                  {isOwn && <>
-                    <button onClick={() => openEdit(item)} className="hidden lg:inline-flex text-muted hover:text-primary transition-colors p-1"><Pencil size={14} /></button>
-                    <button onClick={() => handleDelete(item)} className="hidden lg:inline-flex transition-colors p-1" style={{ color: 'var(--negative-strong)' }}><Trash2 size={14} /></button>
+                <TransactionRow
+                  variant="card"
+                  expanded={open}
+                  onToggle={() => setOpenRowKey(open ? null : rowKey)}
+                  logo={<MerchantLogo name={item.merchant || item.description} FallbackIcon={isAccTxn ? CreditCard : Receipt} size={36} />}
+                  title={item.description}
+                  amountText={amountText}
+                  amountColor={amountColor}
+                  details={details}
+                  meta={<>
+                    {fmtDate(item.date)} · {item.subcategory || item.category}
+                    {isAccTxn && item._account?.name ? ` · ${item._account.name}` : ''}
+                    {item.card_last4 ? ` ··${item.card_last4}` : ''}
                   </>}
-                </div>
-              </div>
+                  badges={(isRecurring || isAccTxn || item.label || !isOwn) ? <>
+                    {isAccTxn && (
+                      <span className="txn-badge" title="From a linked account" aria-label="From account"
+                        style={{ background: 'var(--info-bg)', color: 'var(--info)' }}>
+                        <CreditCard size={10} />
+                      </span>
+                    )}
+                    {isRecurring && (
+                      <span className="txn-badge" style={{ background: 'var(--positive-bg)', color: 'var(--positive)' }}>
+                        <Repeat size={10} /> {frequencyLabel(item.frequency)}
+                      </span>
+                    )}
+                    {item.label && (
+                      <span className="txn-badge"
+                        style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)', color: 'var(--text-muted)' }}>
+                        {item.label}
+                      </span>
+                    )}
+                    {!isOwn && (
+                      <span className="txn-badge"
+                        style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)', color: 'var(--text-muted)' }}>
+                        household
+                      </span>
+                    )}
+                  </> : null}
+                  actions={isOwn ? <>
+                    {/* Hidden below lg — swiping the row reveals the same actions there (see SwipeableRow) */}
+                    <button onClick={() => openEdit(item)} className="hidden lg:inline-flex text-muted hover:text-primary" aria-label="Edit expense"><Pencil size={14} /></button>
+                    <button onClick={() => handleDelete(item)} className="hidden lg:inline-flex text-muted hover:text-red-500" aria-label="Delete expense"><Trash2 size={14} /></button>
+                  </> : null}
+                />
               </SwipeableRow>
             )
           })}

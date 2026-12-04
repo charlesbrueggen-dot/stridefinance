@@ -14,7 +14,7 @@ import { useAuth } from '../App'
 import { useTransactions, autoCategorize } from '../hooks/useTransactions'
 import { usePlaid } from '../hooks/usePlaid'
 import { useTransactionRules, MATCH_FIELDS } from '../hooks/useTransactionRules'
-import { fmtCurrency as fmt } from '../lib/format'
+import { fmtCurrency as fmt, fmtDate, localDateKey, plural } from '../lib/format'
 import Import from './Import'
 import ProGate from '../components/ProGate'
 import { PageHeader, StatCard, EmptyState, PageSkeleton, SegTabs } from '../components/ui'
@@ -27,7 +27,7 @@ import TransactionRow from '../components/TransactionRow'
 import ImportReminderBanner from '../components/ImportReminderBanner'
 import { buildTxnDetails } from '../lib/txnDetails'
 
-const today = () => new Date().toISOString().split('T')[0]
+const today = () => localDateKey()
 
 const ACCOUNT_TYPES  = ['Checking', 'Savings', 'Credit Card', 'Investment', 'Cash', 'Other']
 const CARD_TYPES     = ['Visa', 'Mastercard', 'Amex', 'Discover', 'Other']
@@ -430,22 +430,22 @@ export default function Accounts() {
       {accounts.length > 0 && (
         <div className="grid grid-cols-2 gap-3 mb-5">
           <StatCard label="Total Assets" value={fmt(totalAssets)} tone="#10b981"
-            sub={`${accounts.filter(a => a.type !== 'Credit Card').length} accounts`} />
+            sub={plural(accounts.filter(a => a.type !== 'Credit Card').length, 'account')} />
           <StatCard label="Total Debt" value={fmt(totalDebt)} tone="#ef4444"
-            valueStyle={{ color: 'var(--negative-strong)' }}
-            sub={`${accounts.filter(a => a.type === 'Credit Card').length} cards`} />
+            valueStyle={totalDebt > 0 ? { color: 'var(--negative-strong)' } : undefined}
+            sub={plural(accounts.filter(a => a.type === 'Credit Card').length, 'card')} />
         </div>
       )}
 
       {/* Phase 5: free users' "last import was N days ago" reminder */}
       {tab !== 'import' && <ImportReminderBanner userId={user.id} onImportNow={() => setTab('import')} />}
 
-      {/* Tabs — sized to always fit on one line, even on small phones */}
-      <div className="flex flex-wrap gap-1 mb-5">
+      {/* Tabs — one line; scrolls sideways on small phones instead of wrapping */}
+      <div className="pill-scroll mb-5" role="tablist">
         {[['accounts', Landmark, 'Accounts'], ['connect', Link2, 'Connect Bank'], ['import', Download, 'Import'], ['rules', ListFilter, 'Rules']].map(([t, Icon, label]) => (
           <button key={t} onClick={() => setTab(t)}
-            className={`seg-tab ${tab === t ? 'seg-tab-active' : ''}`}
-            style={{ padding: '6px 9px', fontSize: 12, gap: 4 }}>
+            role="tab" aria-selected={tab === t}
+            className={`seg-tab ${tab === t ? 'seg-tab-active' : ''}`}>
             <Icon size={13} /> {label}
             {t === 'connect' && connectedItems.length > 0 && (
               <span className="text-xs px-1.5 rounded-full font-bold"
@@ -549,7 +549,7 @@ export default function Accounts() {
                         <p className="font-semibold text-primary text-sm">{item.institution_name || 'Bank'}</p>
                         <p className="text-xs text-muted">
                           {item.last_synced_at
-                            ? `Last synced ${new Date(item.last_synced_at).toLocaleDateString()}`
+                            ? `Last synced ${fmtDate(new Date(item.last_synced_at))}`
                             : 'Never synced'}
                         </p>
                       </div>
@@ -618,8 +618,8 @@ export default function Accounts() {
       {tab === 'accounts' && (
         <>
           <div className="flex gap-3 mb-5">
-            <button onClick={openAddAcc} className="btn-primary flex-1 justify-center">+ Add Manual Account</button>
-            <button onClick={() => openAddTxn(selectedAcc || '')} className="btn-secondary flex-1 justify-center">+ Log Transaction</button>
+            <button onClick={openAddAcc} className="btn-primary flex-1 justify-center whitespace-nowrap">+ Add Account</button>
+            <button onClick={() => openAddTxn(selectedAcc || '')} className="btn-secondary flex-1 justify-center whitespace-nowrap">+ Log Transaction</button>
           </div>
 
           {/* Plaid-synced accounts */}
@@ -743,7 +743,7 @@ export default function Accounts() {
                 Transactions
                 {selectedAcc && <span className="text-muted font-normal text-sm ml-2">· {accounts.find(a => a.id === selectedAcc)?.name}</span>}
               </h2>
-              <span className="text-xs text-muted">{visibleTxns.length} entries</span>
+              <span className="text-xs text-muted whitespace-nowrap">{plural(visibleTxns.length, 'entry', 'entries')}</span>
             </div>
 
             <div className="flex gap-2 mb-3">
@@ -755,7 +755,7 @@ export default function Accounts() {
             </div>
             {/* Active pill uses the standard seg-tab colors — the old version painted
                 "All" white-on-white in light mode (white bg + white text). */}
-            <div className="flex flex-wrap gap-2 mb-4">
+            <div className="pill-scroll mb-4">
               {['all', 'expense', 'income', 'transfer'].map(k => (
                 <button key={k} onClick={() => setTxnFilter(k)}
                   className={`seg-tab capitalize ${txnFilter === k ? 'seg-tab-active' : ''}`}
@@ -794,7 +794,7 @@ export default function Accounts() {
                         {txn.kind === 'expense'
                           ? `${txn.category || ''} · ${txn.subcategory || ''}`
                           : txn.kind === 'income' ? txn.source || 'Income' : 'Transfer'}
-                        {' · '}{txn.date}
+                        {' · '}{fmtDate(txn.date)}
                         {acc ? ` · ${acc.name}` : ''}
                         {txn.card_last4 ? ` ··${txn.card_last4}` : ''}
                       </>}
@@ -805,25 +805,24 @@ export default function Accounts() {
                       </> : null}
                       badges={<>
                             {txn.source_type === 'plaid' && (
-                              <span className="text-xs px-1.5 py-0.5 rounded font-medium flex-shrink-0 inline-flex items-center gap-1"
+                              <span className="txn-badge" title="Synced from your bank" aria-label="Synced"
                                 style={{ background: 'var(--positive-bg)', color: 'var(--positive)' }}>
-                                <Link2 size={11} /> Synced
+                                <Link2 size={10} />
                               </span>
                             )}
                             {txn.status === 'pending' && (
-                              <span className="text-xs px-1.5 py-0.5 rounded font-medium flex-shrink-0"
-                                style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}>
+                              <span className="txn-badge" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}>
                                 pending
                               </span>
                             )}
                             {txn.auto_categorized && (
-                              <span className="text-xs px-1.5 py-0.5 rounded font-medium flex-shrink-0 inline-flex items-center gap-1"
+                              <span className="txn-badge" title="Category picked automatically"
                                 style={{ background: 'var(--info-bg)', color: 'var(--info)' }}>
-                                <Sparkle size={11} /> auto
+                                <Sparkle size={10} /> auto
                               </span>
                             )}
                             {!isOwn && (
-                              <span className="text-xs px-1.5 py-0.5 rounded font-medium flex-shrink-0"
+                              <span className="txn-badge"
                                 style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)', color: 'var(--text-muted)' }}>
                                 household
                               </span>

@@ -3,13 +3,14 @@
 // use the same 'YYYY-MM' key already used across the app (Dashboard, Budgets,
 // Analytics all slice dates with .slice(0, 7)), so no new date format to learn.
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { localMonthKey } from '../lib/format'
 
-export const monthKeyNow = () => new Date().toISOString().slice(0, 7)
+export const monthKeyNow = () => localMonthKey()
 
 export function shiftMonthKey(key, delta) {
   const [y, m] = key.split('-').map(Number)
   const d = new Date(y, m - 1 + delta, 1)
-  return d.toISOString().slice(0, 7)
+  return localMonthKey(d)
 }
 
 export function monthLabel(key) {

@@ -1,6 +1,6 @@
 // src/components/TransactionRow.jsx
 // One shared, expandable transaction row — used by Recent Activity on the
-// Dashboard and by the transaction list on Accounts. Click/tap (or Enter/Space
+// Dashboard and by the transaction lists on Accounts and Expenses. Click/tap (or Enter/Space
 // when focused) toggles it open in place; the parent owns which row is open
 // so only one is expanded at a time. Display only: it renders whatever the
 // caller passes in and never fetches or writes data.
@@ -45,17 +45,21 @@ export default function TransactionRow({
         <div className="flex items-center gap-3 flex-1 min-w-0">
           {logo}
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap min-w-0">
-              <p className={`font-semibold text-sm text-primary flex-1 min-w-0 ${expanded ? 'break-words' : 'truncate'}`}>
-                {title}
-              </p>
-              {badges}
-            </div>
-            {meta && <p className="text-xs text-muted break-words">{meta}</p>}
+            {/* Line 1: the name gets the whole width. Line 2: small badges, then
+                the muted details — so every row lines up the same way. */}
+            <p className={`font-semibold text-sm text-primary min-w-0 ${expanded ? 'break-words' : 'truncate'}`}>
+              {title}
+            </p>
+            {(badges || meta) && (
+              <div className="flex items-center gap-1.5 min-w-0 mt-0.5">
+                {badges}
+                {meta && <p className={`text-xs text-muted min-w-0 flex-1 ${expanded ? 'break-words' : 'truncate'}`}>{meta}</p>}
+              </div>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <span className="font-black text-sm tnum" style={{ color: amountColor }}>{amountText}</span>
+          <span className="font-black text-sm tnum whitespace-nowrap text-right" style={{ color: amountColor }}>{amountText}</span>
           {actions && <div className="flex items-center gap-2" onClick={stop} onKeyDown={stop}>{actions}</div>}
           <ChevronDown size={16} aria-hidden="true"
             className="text-muted txn-row-chevron"

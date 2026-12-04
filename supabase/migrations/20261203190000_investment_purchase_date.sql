@@ -1,0 +1,11 @@
+-- =============================================
+-- investments.purchase_date — the day a holding was bought.
+--
+-- The Add/Edit Investment form has always asked for a Purchase Date, but there
+-- was no column for it, so it was thrown away. The Investments "portfolio
+-- value over time" graph uses it to start each holding's line on the right
+-- day (holdings without one fall back to the day they were added, created_at).
+-- Optional; existing rows stay null. Existing RLS policies already limit users
+-- to their own rows.
+-- =============================================
+alter table investments add column if not exists purchase_date date;

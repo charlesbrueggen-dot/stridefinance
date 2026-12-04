@@ -4,12 +4,12 @@
 // even in mock/dev mode (unlike the AI Coach chat, which needs a configured
 // backend). Each insight optionally carries a `starter` — a prompt to hand
 // to AI Coach for a deeper, personalized follow-up.
-import { fmtCurrency as fmt } from './format'
+import { fmtCurrency as fmt, localMonthKey } from './format'
 
 const priorMonthKeys = (viewMonth, count) => {
   const [y, m] = viewMonth.split('-').map(Number)
   const keys = []
-  for (let i = 1; i <= count; i++) keys.push(new Date(y, m - 1 - i, 1).toISOString().slice(0, 7))
+  for (let i = 1; i <= count; i++) keys.push(localMonthKey(new Date(y, m - 1 - i, 1)))
   return keys
 }
 

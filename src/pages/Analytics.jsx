@@ -17,8 +17,8 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell
 } from 'recharts'
-import { pieStrokeProps, renderActivePieSector, pieCellOpacity, renderLegend, sortByValueDesc, barCursor } from '../lib/chartTheme'
-import { fmtCurrency as fmt } from '../lib/format'
+import { pieColors, pieStrokeProps, renderActivePieSector, pieCellOpacity, renderLegend, sortByValueDesc, barCursor } from '../lib/chartTheme'
+import { fmtCurrency as fmt, fmtDate, localDateKey, plural } from '../lib/format'
 import { calcWithInterest } from '../lib/loanMath'
 import { bucketMonthlyTotals, computeSavingsRate, bucketDailyTotals, rollingSavingsRate } from '../lib/savingsRate'
 import { useDarkMode } from '../hooks/useDarkMode'
@@ -27,7 +27,6 @@ import { PageHeader, StatCard, PageSkeleton, SegTabs } from '../components/ui'
 
 const fmtShort = n => { if (Math.abs(n) >= 1000) return `$${(n / 1000).toFixed(1)}k`; return fmt(n) }
 const TABS     = ['Overview', 'Cash Flow', 'Spending', 'Net Worth', 'Loans']
-const PIE_COLORS = ['#3b82f6','#f97316','#8b5cf6','#ef4444','#06b6d4','#84cc16','#ec4899','#14b8a6','#f59e0b','#64748b']
 
 export default function Analytics() {
   const { user }                              = useAuth()
@@ -46,6 +45,8 @@ export default function Analytics() {
   const [range, setRange] = useState('6')
   const [subCatRange, setSubCatRange] = useState('all')
   const dark = useDarkMode()
+  // Same categorical palette as every other pie in the app (src/lib/chartTheme.jsx)
+  const PIE_COLORS = pieColors(dark)
   const [catActiveIndex, setCatActiveIndex] = useState(null)
   const [nwActiveIndex,  setNwActiveIndex]  = useState(null)
 
@@ -140,7 +141,7 @@ export default function Analytics() {
     if (subCatRange === '1w') cutoff.setDate(cutoff.getDate() - 7)
     else if (subCatRange === '1m') cutoff.setMonth(cutoff.getMonth() - 1)
     else if (subCatRange === '1y') cutoff.setFullYear(cutoff.getFullYear() - 1)
-    const cutoffStr = cutoff.toISOString().split('T')[0]
+    const cutoffStr = localDateKey(cutoff)
     return allExpenses.filter(e => e.date >= cutoffStr)
   }, [allExpenses, subCatRange])
 
@@ -212,25 +213,21 @@ export default function Analytics() {
       {tab === 'Overview' && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-            <StatCard label="Total Income"    value={fmt(totalIncome)}   sub={`${allIncome.length} entries`}   tone="#10b981" />
-            <StatCard label="Total Expenses"  value={fmt(totalExpenses)} sub={`${allExpenses.length} entries`} tone="#ef4444" />
+            <StatCard label="Total Income"    value={fmt(totalIncome)}   sub={plural(allIncome.length, 'entry', 'entries')}   tone="#10b981" />
+            <StatCard label="Total Expenses"  value={fmt(totalExpenses)} sub={plural(allExpenses.length, 'entry', 'entries')} tone="#ef4444" />
             <StatCard label="Avg Monthly Income"  value={fmt(avgMonthlyIncome)}   sub="over selected period" tone={lineColorIncome} />
             <StatCard label="Avg Monthly Expense" value={fmt(avgMonthlyExpenses)} sub="over selected period" tone={lineColorExp} />
           </div>
 
+          {/* Same StatCard as the row above: colored left edge, and negatives in the same red */}
           <div className="grid grid-cols-2 gap-3 mb-4">
-            <div className="card p-4">
-              <p className="text-muted text-xs mb-1">Savings Rate</p>
-              <p className="text-2xl font-black text-primary">{savingsRate}%</p>
-              <p className="text-xs text-muted mt-0.5 flex items-center gap-1">
-                {parseFloat(savingsRate) >= 20 ? <><CheckCircle2 size={12} /> Healthy</> : <><AlertTriangle size={12} /> Below 20%</>}
-              </p>
-            </div>
-            <div className="card p-4">
-              <p className="text-muted text-xs mb-1">Avg Monthly Saved</p>
-              <p className="text-2xl font-black" style={{ color: avgMonthlySavings >= 0 ? 'var(--text-primary)' : 'var(--negative-strong)' }}>{fmt(avgMonthlySavings)}</p>
-              <p className="text-xs text-muted mt-0.5">per month</p>
-            </div>
+            <StatCard label="Savings Rate" value={`${savingsRate}%`}
+              tone={parseFloat(savingsRate) >= 20 ? '#10b981' : parseFloat(savingsRate) >= 0 ? '#f59e0b' : '#ef4444'}
+              valueStyle={parseFloat(savingsRate) < 0 ? { color: 'var(--negative-strong)' } : undefined}
+              sub={<span className="flex items-center gap-1">{parseFloat(savingsRate) >= 20 ? <><CheckCircle2 size={12} /> Healthy</> : <><AlertTriangle size={12} /> Below 20%</>}</span>} />
+            <StatCard label="Avg Monthly Saved" value={fmt(avgMonthlySavings)} sub="per month"
+              tone={avgMonthlySavings >= 0 ? '#10b981' : '#ef4444'}
+              valueStyle={avgMonthlySavings < 0 ? { color: 'var(--negative-strong)' } : undefined} />
           </div>
 
           <div className="card p-5 mb-4">
@@ -279,8 +276,8 @@ export default function Analytics() {
       {tab === 'Cash Flow' && (
         <>
           <div className="grid grid-cols-2 gap-3 mb-4">
-            <StatCard label="Total Cash In"  value={fmt(totalIncome)}   sub={`${allIncome.length} entries`}   tone="#10b981" />
-            <StatCard label="Total Cash Out" value={fmt(totalExpenses)} sub={`${allExpenses.length} entries`} tone="#ef4444" />
+            <StatCard label="Total Cash In"  value={fmt(totalIncome)}   sub={plural(allIncome.length, 'entry', 'entries')}   tone="#10b981" />
+            <StatCard label="Total Cash Out" value={fmt(totalExpenses)} sub={plural(allExpenses.length, 'entry', 'entries')} tone="#ef4444" />
           </div>
           <div className="card p-5 mb-4">
             <p className="font-bold text-primary text-sm mb-3">Cash Flow Over Time</p>
@@ -316,7 +313,7 @@ export default function Analytics() {
       {tab === 'Spending' && (
         <>
           <div className="grid grid-cols-2 gap-3 mb-4">
-            <StatCard label="Total Spent"   value={fmt(totalExpenses)}  sub={`${allExpenses.length} entries`} tone="#ef4444" />
+            <StatCard label="Total Spent"   value={fmt(totalExpenses)}  sub={plural(allExpenses.length, 'entry', 'entries')} tone="#ef4444" />
             <StatCard label="Avg / Month"   value={fmt(avgMonthlyExpenses)} sub="over period" tone="#f97316" />
           </div>
 
@@ -534,7 +531,7 @@ export default function Analytics() {
                         </div>
                         <div>
                           <p className="font-semibold text-primary text-sm">{loan.person_name}</p>
-                          <p className="text-xs text-muted">{isLent ? 'You lent' : 'You borrowed'} · {loan.loan_date}</p>
+                          <p className="text-xs text-muted">{isLent ? 'You lent' : 'You borrowed'} · {fmtDate(loan.loan_date)}</p>
                           {loan.interest_rate > 0 && <p className="text-xs" style={{ color: 'var(--warning-strong)' }}>+{fmt(interest)} interest accrued</p>}
                         </div>
                       </div>

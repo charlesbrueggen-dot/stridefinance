@@ -6,7 +6,7 @@ import {
 import { supabase } from '../lib/supabase'
 import { notifyDataChanged } from '../lib/dataEvents'
 import { useAuth } from '../App'
-import { fmtCurrency as fmt } from '../lib/format'
+import { fmtCurrency as fmt, fmtDate, plural } from '../lib/format'
 import Budgets from './Budgets'
 import { PageHeader, EmptyState, PageSkeleton, SegTabs } from '../components/ui'
 import GoalProjection from '../components/GoalProjection'
@@ -152,11 +152,11 @@ export default function Goals() {
                 {dl !== null && (
                   <div className="flex items-center gap-1.5 text-muted text-xs mb-3">
                     <Clock size={13} />
-                    <span>{dl < 0 ? `${Math.abs(dl)} days overdue` : `${dl} days remaining`}</span>
+                    <span>{dl < 0 ? `${plural(Math.abs(dl), 'day')} overdue` : dl === 0 ? 'Due today' : `${plural(dl, 'day')} remaining`}</span>
                   </div>
                 )}
                 {goal.target_date && (
-                  <p className="text-muted text-xs mb-3">Target: {new Date(goal.target_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+                  <p className="text-muted text-xs mb-3">Target: {fmtDate(goal.target_date)}</p>
                 )}
 
                 {/* Update Progress */}
@@ -199,7 +199,7 @@ export default function Goals() {
             <form onSubmit={handleSave}>
               <div className="mb-4">
                 <label className="label">Goal Title</label>
-                <input className="input-field" placeholder="e.g., Emergency Fund, Vacation, New Car" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} required />
+                <input className="input-field" placeholder="e.g., Emergency Fund" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} required />
               </div>
               <div className="mb-4">
                 <label className="label">Target Amount</label>
@@ -212,9 +212,10 @@ export default function Goals() {
               <div className="grid grid-cols-2 gap-3 mb-6">
                 <div>
                   <label className="label">Category</label>
-                  <div className="flex items-center gap-2">
-                    {(() => { const FormCatIcon = CATEGORY_ICONS[form.category] || CATEGORY_ICONS['Other']; return <FormCatIcon size={24} className="text-primary flex-shrink-0" /> })()}
-                    <select className="input-field flex-1" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
+                  {/* Icon sits inside the dropdown so both dropdowns are the same size */}
+                  <div className="relative">
+                    {(() => { const FormCatIcon = CATEGORY_ICONS[form.category] || CATEGORY_ICONS['Other']; return <FormCatIcon size={16} aria-hidden="true" className="text-muted absolute pointer-events-none" style={{ left: 12, top: '50%', transform: 'translateY(-50%)' }} /> })()}
+                    <select className="input-field" style={{ paddingLeft: 36 }} value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
                       {CATEGORIES.map(c => <option key={c}>{c}</option>)}
                     </select>
                   </div>

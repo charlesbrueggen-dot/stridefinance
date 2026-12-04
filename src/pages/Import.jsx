@@ -16,7 +16,7 @@ import {
   parseSpreadsheetFile, detectColumns, detectDateFormat, normalizeRow,
   validateMapping, buildDedupeKey,
 } from '../lib/importParsing'
-import { fmtCurrency as fmt } from '../lib/format'
+import { fmtCurrency as fmt, fmtDate, plural } from '../lib/format'
 
 const DATE_FORMAT_OPTIONS = [
   { value: 'auto', label: 'Auto-detect' },
@@ -315,7 +315,7 @@ export default function Import() {
         .upsert(payload.slice(i, i + BATCH), { onConflict: 'user_id,external_id', ignoreDuplicates: true })
         .select('id')
       if (error) {
-        setImportError(inserted > 0 ? `${inserted} transactions were imported before this error: ${error.message}` : error.message)
+        setImportError(inserted > 0 ? `${plural(inserted, 'transaction')} ${inserted === 1 ? 'was' : 'were'} imported before this error: ${error.message}` : error.message)
         failed = true
         break
       }
@@ -380,7 +380,7 @@ export default function Import() {
       {step === 1 && (
         <div className="card p-6">
           <p className="font-bold text-primary mb-1">Step 2: Map Columns</p>
-          <p className="text-muted text-sm mb-4">{rows.length} rows detected. We've guessed the mapping below — check it before continuing.</p>
+          <p className="text-muted text-sm mb-4">{plural(rows.length, 'row')} detected. We've guessed the mapping below — check it before continuing.</p>
 
           <div className="mb-4">
             <label className="label">Amount format in this file</label>
@@ -499,7 +499,7 @@ export default function Import() {
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-muted">{row.date}</p>
+                  <p className="text-xs text-muted whitespace-nowrap">{fmtDate(row.date) || row.date}</p>
                 </div>
                 <span className="font-bold flex-shrink-0 ml-3" style={{ color: row.kind === 'income' ? 'var(--positive-strong)' : 'var(--negative-strong)' }}>
                   {row.kind === 'income' ? '+' : '-'}{fmt(row.amount)}
@@ -509,7 +509,7 @@ export default function Import() {
           </div>
 
           <div className="text-sm text-muted mb-4 space-y-1">
-            <p>{parsedRows.length} transactions parsed{skippedCount > 0 ? ` · ${skippedCount} rows skipped (couldn't be parsed)` : ''}</p>
+            <p>{plural(parsedRows.length, 'transaction')} parsed{skippedCount > 0 ? ` · ${plural(skippedCount, 'row')} skipped (couldn't be parsed)` : ''}</p>
             {duplicateCount > 0 && <p>{duplicateCount} look like duplicates of transactions you've already imported — these are skipped by default.</p>}
             <p className="font-semibold text-primary">{importableCount} will be imported.</p>
           </div>
@@ -571,10 +571,10 @@ export default function Import() {
       {step === 3 && (
         <div className="card p-12 text-center">
           <div className="flex justify-center mb-4 text-primary"><PartyPopper size={44} /></div>
-          <p className="text-2xl font-bold text-primary mb-2">{doneCount} transactions imported!</p>
+          <p className="text-2xl font-bold text-primary mb-2">{plural(doneCount, 'transaction')} imported!</p>
           <p className="text-muted text-sm mb-6">
             They've been added to your account transactions.
-            {skippedCount > 0 && ` ${skippedCount} rows couldn't be parsed and were skipped.`}
+            {skippedCount > 0 && ` ${plural(skippedCount, 'row')} couldn't be parsed and ${skippedCount === 1 ? 'was' : 'were'} skipped.`}
           </p>
           <button onClick={reset} className="btn-primary">Import Another File</button>
         </div>

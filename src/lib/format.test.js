@@ -43,3 +43,31 @@ describe('fmtCompact', () => {
     expect(fmtCompact(-1250000)).toBe('-$1.3M')
   })
 })
+
+import { fmtDate, localDateKey, localMonthKey, parseLocalDate, plural } from './format'
+
+describe('dates', () => {
+  const now = new Date(2026, 11, 3, 21, 30) // Dec 3 2026, 9:30pm local
+  it('localDateKey uses the local calendar day', () => {
+    expect(localDateKey(now)).toBe('2026-12-03')
+    expect(localMonthKey(now)).toBe('2026-12')
+  })
+  it('parseLocalDate reads date-only strings as local days', () => {
+    expect(parseLocalDate('2026-06-11').getDate()).toBe(11)
+    expect(parseLocalDate('')).toBe(null)
+    expect(parseLocalDate('nope')).toBe(null)
+  })
+  it('fmtDate drops the year only for this year', () => {
+    expect(fmtDate('2026-06-11', now)).toBe('Jun 11')
+    expect(fmtDate('2025-01-02', now)).toBe('Jan 2, 2025')
+    expect(fmtDate(null, now)).toBe('')
+  })
+})
+
+describe('plural', () => {
+  it('picks singular for exactly one', () => {
+    expect(plural(1, 'account')).toBe('1 account')
+    expect(plural(0, 'card')).toBe('0 cards')
+    expect(plural(2, 'entry', 'entries')).toBe('2 entries')
+  })
+})

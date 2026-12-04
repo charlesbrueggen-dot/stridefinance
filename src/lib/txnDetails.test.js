@@ -3,7 +3,7 @@ import { buildTxnDetails, formatFullDate, hasValue } from './txnDetails'
 
 describe('formatFullDate', () => {
   it('formats a date-only string as a local date (no off-by-one)', () => {
-    expect(formatFullDate('2026-12-03')).toBe('Thursday, Dec 3, 2026')
+    expect(formatFullDate('2026-12-03')).toBe('Thu, Dec 3, 2026')
   })
   it('returns null for empty/garbage input', () => {
     expect(formatFullDate(null)).toBeNull()
@@ -29,7 +29,7 @@ describe('buildTxnDetails', () => {
     }, { title: 'CHIPOTLE 1234 AUSTIN TX', amountText: '-$14.20', amountColor: 'red' })
     const map = Object.fromEntries(rows.map(r => [r.label, r.value]))
     expect(map).toMatchObject({
-      Amount: '-$14.20', Date: 'Thursday, Dec 3, 2026', Type: 'Expense',
+      Amount: '-$14.20', Date: 'Thu, Dec 3, 2026', Type: 'Expense',
       Category: 'Wants › Dining', Account: 'Chase Checking', Merchant: 'Chipotle',
       Status: 'Pending', Source: 'Imported from file', Notes: 'Team lunch',
     })

@@ -449,12 +449,12 @@ export default function AICoach() {
         <div className="flex-shrink-0 grid grid-cols-3 gap-2 my-3">
           {[
             { label: 'Total income', val: fmt(financialData.totalIncome) },
-            { label: 'Spent this month', val: fmt(financialData.monthExpenses) },
-            { label: 'Savings rate', val: `${financialData.savingsRate}%` },
+            { label: `Spent in ${new Date().toLocaleDateString('en-US', { month: 'short' })}`, val: fmt(financialData.monthExpenses) },
+            { label: 'Savings rate', val: `${financialData.savingsRate}%`, neg: parseFloat(financialData.savingsRate) < 0 },
           ].map(s => (
             <div key={s.label} className="card px-3 py-2 text-center">
-              <p className="text-xs text-muted">{s.label}</p>
-              <p className="text-sm font-black text-primary tnum">{s.val}</p>
+              <p className="text-xs text-muted whitespace-nowrap">{s.label}</p>
+              <p className="text-sm font-black text-primary tnum" style={s.neg ? { color: 'var(--negative-strong)' } : undefined}>{s.val}</p>
             </div>
           ))}
         </div>

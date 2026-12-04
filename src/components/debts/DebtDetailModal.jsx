@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { X, Pencil, Trash2, CheckCircle2, AlertTriangle, Plus, Clock, Link2 } from 'lucide-react'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import { supabase } from '../../lib/supabase'
-import { fmtCurrency as fmt, fmtCompact } from '../../lib/format'
+import { fmtCurrency as fmt, fmtCompact, fmtDate } from '../../lib/format'
 import {
   DEBT_KINDS, STUDENT_LOAN_TYPES, REPAYMENT_PLANS, LOAN_STATUSES, FORGIVENESS_PROGRAMS, forgivenessTarget,
   payoffSingle, paymentForMonths, minPaymentOf, monthlyInterest, dailyInterest, utilization, utilizationTone,
@@ -187,7 +187,7 @@ export default function DebtDetailModal({ debt, userId, onClose, onEdit, onChang
               )}
               {promoActive && (
                 <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--card-border)' }}>
-                  <p className="text-xs font-bold text-primary flex items-center gap-1"><Clock size={12} /> {debt.promo_apr}% promo ends {new Date(debt.promo_end_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p>
+                  <p className="text-xs font-bold text-primary flex items-center gap-1"><Clock size={12} /> {debt.promo_apr}% promo ends {fmtDate(debt.promo_end_date)}</p>
                   <p className="text-xs text-muted mt-1">Pay <b className="text-primary">{fmt(promoPayment)}/mo</b> for {promoMonthsLeft} month{promoMonthsLeft !== 1 ? 's' : ''} to clear it before the rate jumps to {apr}%.</p>
                 </div>
               )}
@@ -330,7 +330,7 @@ export default function DebtDetailModal({ debt, userId, onClose, onEdit, onChang
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-primary tnum">{fmt(p.amount)}</p>
                     <p className="text-xs text-muted truncate">
-                      {new Date(p.paid_on + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      {fmtDate(p.paid_on)}
                       {p.counts_toward_forgiveness ? ' · qualifying' : ''}{p.note ? ` · ${p.note}` : ''}
                     </p>
                   </div>

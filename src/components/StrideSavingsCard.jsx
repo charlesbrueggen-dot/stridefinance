@@ -6,9 +6,9 @@ import { useState } from 'react'
 import { PiggyBank, ChevronDown, AlertTriangle } from 'lucide-react'
 import { useBillAlerts } from './BillAlerts'
 import { tidyName } from '../lib/freeInsight'
-import { fmtCurrency as fmt } from '../lib/format'
+import { fmtCurrency as fmt, fmtDate } from '../lib/format'
 
-const shortDate = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+const shortDate = d => fmtDate(d)
 
 export default function StrideSavingsCard({ className = 'mb-4' }) {
   const ctx = useBillAlerts()

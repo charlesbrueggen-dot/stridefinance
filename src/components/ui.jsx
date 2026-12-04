@@ -28,23 +28,25 @@ export function StatCard({ label, value, sub, Icon, tone, onClick, valueStyle })
         <p className="text-muted text-xs font-semibold">{label}</p>
       </div>
       <p className="text-xl sm:text-2xl font-black text-primary tnum" style={valueStyle}>{value}</p>
-      {sub && <p className="text-xs text-muted mt-0.5">{sub}</p>}
+      {sub && <div className="text-xs text-muted mt-0.5">{sub}</div>}
     </div>
   )
 }
 
 /** Pill-style segmented tabs. `tabs` = [{value, label, Icon?}] or plain strings.
- *  Wraps onto extra lines instead of scrolling sideways — nothing in the app
- *  should require a horizontal swipe to reach. */
+ *  Always one line: if the pills don't fit (phones), the row scrolls sideways
+ *  instead of wrapping into messy extra rows. Same look on every page. */
 export function SegTabs({ tabs, active, onChange, small }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="pill-scroll" role="tablist">
       {tabs.map(t => {
         const tab = typeof t === 'string' ? { value: t, label: t } : t
         return (
           <button
             key={tab.value}
             onClick={() => onChange(tab.value)}
+            role="tab"
+            aria-selected={active === tab.value}
             className={`seg-tab ${active === tab.value ? 'seg-tab-active' : ''}`}
             style={small ? { padding: '5px 12px', fontSize: 12 } : undefined}
           >

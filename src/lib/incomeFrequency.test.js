@@ -99,3 +99,27 @@ describe('detectBankIncomeFrequencies', () => {
     expect(detectBankIncomeFrequencies(income).weekly).toBe(500)
   })
 })
+
+import { detectBankIncomeSchedules } from './incomeFrequency'
+
+describe('detectBankIncomeSchedules', () => {
+  const today = new Date(2026, 11, 3, 9)
+  const pay = (date, amount = 2000) => ({ date, amount, description: 'ACME PAYROLL 1234' })
+
+  it('predicts the next biweekly paycheck on or after today', () => {
+    const s = detectBankIncomeSchedules([pay('2026-10-16'), pay('2026-10-30'), pay('2026-11-13'), pay('2026-11-27')], { today })
+    expect(s).toHaveLength(1)
+    expect(s[0]).toMatchObject({ frequency: 'biweekly', nextDate: '2026-12-11', amount: 2000 })
+  })
+
+  it('rolls a monthly payer forward past missed months', () => {
+    const s = detectBankIncomeSchedules([pay('2026-07-01'), pay('2026-08-01'), pay('2026-09-01')], { today })
+    expect(s[0]).toMatchObject({ frequency: 'monthly', nextDate: '2027-01-01' })
+  })
+
+  it('skips one-offs, irregular deposits and payers that stopped long ago', () => {
+    expect(detectBankIncomeSchedules([pay('2026-11-20')], { today })).toEqual([])
+    expect(detectBankIncomeSchedules([pay('2026-09-01'), pay('2026-09-05'), pay('2026-11-20')], { today })).toEqual([])
+    expect(detectBankIncomeSchedules([pay('2025-01-03'), pay('2025-01-17'), pay('2025-01-31')], { today })).toEqual([])
+  })
+})

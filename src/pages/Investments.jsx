@@ -1,18 +1,15 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../App'
-import {
-  PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Legend,
-} from 'recharts'
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 import {
   PieChart as PieChartIcon, BarChart3, TrendingUp, RefreshCw, Check,
   AlertTriangle, Landmark, Info, Pencil, Trash2, X, ArrowUpRight,
 } from 'lucide-react'
-import { fmtCompact, fmtCurrency as fmt } from '../lib/format'
+import { fmtCompact, fmtCurrency as fmt, plural } from '../lib/format'
 import {
   pieColors, pieStrokeProps, pieTooltipStyle, pieTooltipItemStyle, pieTooltipLabelStyle,
-  renderActivePieSector, pieCellOpacity, sortByValueDesc, renderLegend,
+  renderActivePieSector, pieCellOpacity, sortByValueDesc,
 } from '../lib/chartTheme'
 import { useDarkMode } from '../hooks/useDarkMode'
 
@@ -26,8 +23,9 @@ const SECTORS = ['Technology','Healthcare','Finance','Energy','Consumer','Real E
 
 
 import ProGate from '../components/ProGate'
-import { PageHeader, StatCard, EmptyState, PageSkeleton, SegTabs } from '../components/ui'
+import { PageHeader, StatCard, EmptyState, PageSkeleton } from '../components/ui'
 import { useIsPro } from '../hooks/useIsPro'
+import PortfolioValueChart from '../components/PortfolioValueChart'
 import ConnectProductModal from '../components/ConnectProductModal'
 
 // ─── Offline ticker hints (Stocks + ETFs) ─────────────────────────────────────
@@ -115,7 +113,6 @@ export default function Investments() {
   const dark = useDarkMode()
   const [sectorActiveIndex, setSectorActiveIndex] = useState(null)
   const [typeActiveIndex, setTypeActiveIndex] = useState(null)
-  const [growthRange, setGrowthRange] = useState('all') // '1w' | '1m' | '1y' | 'all'
 
   // ─── Load ─────────────────────────────────────────────────────────────────
   const load = useCallback(async () => {
@@ -316,6 +313,10 @@ export default function Investments() {
       }
     }
 
+    // Every type's form has a Purchase Date; blank saves as null (the graph then
+    // falls back to the day the holding was added).
+    payload.purchase_date = form.purchase_date || null
+
     try {
       let result
       if (editItem) {
@@ -388,51 +389,6 @@ export default function Investments() {
   })
   const sectorData = sortByValueDesc(Object.entries(sectorMap).map(([name, value]) => ({ name, value })))
   const typeData   = sortByValueDesc(Object.entries(typeMap).map(([name, value]) => ({ name, value })))
-
-  // Portfolio growth over time. There's no stored daily price history, so this can't show
-  // day-to-day market movement — instead it tracks cumulative cost basis vs. cumulative current
-  // value as of each holding's purchase date, i.e. growth via contributions.
-  const growthSeriesFull = investments
-    .filter(i => i.purchase_date)
-    .slice()
-    .sort((a, b) => new Date(a.purchase_date) - new Date(b.purchase_date))
-    .reduce((acc, i) => {
-      const prev = acc[acc.length - 1]
-      const cost  = (prev?.cost  || 0) + (i.type === 'Bond' ? (i.avg_cost || 0) : i.shares * i.avg_cost)
-      const value = (prev?.value || 0) + getValue(i)
-      acc.push({ date: i.purchase_date, cost, value })
-      return acc
-    }, [])
-
-  // Windows the full cumulative series to the selected range. The Y-values stay true cumulative
-  // totals (a purchase from 3 years ago still counts) — only which points are drawn changes. If
-  // nothing was purchased inside the window, the last totals from before it are extended flat to
-  // today rather than leaving the chart empty, since the portfolio didn't stop existing.
-  const growthData = (() => {
-    if (growthRange === 'all') {
-      if (growthSeriesFull.length !== 1) return growthSeriesFull
-      const todayStr = new Date().toISOString().split('T')[0]
-      return growthSeriesFull[0].date === todayStr ? growthSeriesFull : [growthSeriesFull[0], { ...growthSeriesFull[0], date: todayStr }]
-    }
-    if (growthSeriesFull.length === 0) return []
-    const cutoff = new Date()
-    if (growthRange === '1w') cutoff.setDate(cutoff.getDate() - 7)
-    else if (growthRange === '1m') cutoff.setMonth(cutoff.getMonth() - 1)
-    else if (growthRange === '1y') cutoff.setFullYear(cutoff.getFullYear() - 1)
-    const cutoffStr = cutoff.toISOString().split('T')[0]
-
-    const before = growthSeriesFull.filter(p => p.date < cutoffStr)
-    const within = growthSeriesFull.filter(p => p.date >= cutoffStr)
-    if (before.length === 0) return within
-
-    const anchor = { ...before[before.length - 1], date: cutoffStr }
-    if (within.length > 0) return [anchor, ...within]
-    const todayStr = new Date().toISOString().split('T')[0]
-    return anchor.date === todayStr ? [anchor] : [anchor, { ...anchor, date: todayStr }]
-  })()
-
-  const lineColorCost  = dark ? '#60a5fa' : '#1a3a6b'
-  const lineColorValue = dark ? '#10b981' : '#047857'
 
   // ─── Consolidate duplicate tickers into one holding ───────────────────────
   // Key: "<type>|<symbol|name>" so AAPL Stock + AAPL ETF stay separate,
@@ -779,8 +735,8 @@ export default function Investments() {
           </p>
         </div>
         <div className="flex flex-col gap-2 flex-shrink-0">
-          <button onClick={() => openEdit(item)} className="text-muted hover:text-primary p-0.5"><Pencil size={14} /></button>
-          <button onClick={() => handleDeleteConsolidated(item)} className="text-muted hover:text-red-500 p-0.5"><Trash2 size={14} /></button>
+          <button onClick={() => openEdit(item)} aria-label={`Edit ${item.symbol || item.name}`} className="text-muted hover:text-primary p-0.5"><Pencil size={14} /></button>
+          <button onClick={() => handleDeleteConsolidated(item)} aria-label={`Delete ${item.symbol || item.name}`} className="text-muted hover:text-red-500 p-0.5"><Trash2 size={14} /></button>
         </div>
       </div>
     )
@@ -802,58 +758,65 @@ export default function Investments() {
   return (
     <div>
       <PageHeader title="Investments" subtitle="Track your portfolio across stocks, ETFs, crypto, bonds & funds">
-        <button onClick={refreshPrices} disabled={refreshing} className="btn-secondary text-sm">
-          <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} /> {refreshing ? 'Refreshing…' : `Refresh Prices (${refreshableCount})`}
+        {/* Wider screens: all three actions together in the header (wrapper hides on phones;
+            .btn-secondary sets its own display, so `hidden` on the buttons wouldn't stick) */}
+        <div className="hidden sm:flex items-center gap-2">
+        <button onClick={refreshPrices} disabled={refreshing} className="btn-secondary text-sm whitespace-nowrap">
+          <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} /> {refreshing ? 'Refreshing…' : 'Refresh prices'}
         </button>
-        <button onClick={() => setShowConnect(true)} className="btn-secondary text-sm">
-          <Landmark size={15} /> Connect brokerage
+        <button onClick={() => setShowConnect(true)} className="btn-secondary text-sm whitespace-nowrap">
+          <Landmark size={14} /> Connect broker
         </button>
+        </div>
         <button onClick={openAdd} className="btn-primary text-sm">+ Add Investment</button>
       </PageHeader>
+      {/* Phones: two equal secondary actions side by side under the header */}
+      <div className="grid grid-cols-2 gap-2 -mt-2 mb-2 sm:hidden">
+        <button onClick={refreshPrices} disabled={refreshing} className="btn-secondary text-sm justify-center whitespace-nowrap">
+          <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} /> {refreshing ? 'Refreshing…' : 'Refresh prices'}
+        </button>
+        <button onClick={() => setShowConnect(true)} className="btn-secondary text-sm justify-center whitespace-nowrap">
+          <Landmark size={14} /> Connect broker
+        </button>
+      </div>
       {showConnect && (
         <ConnectProductModal userId={user.id} product="investments"
           onClose={() => setShowConnect(false)} onImported={load} />
       )}
       {manualCount > 0 && (
         <p className="text-xs text-muted mb-2 mt-1 flex items-center gap-1">
-          <Info size={12} /> {manualCount} holding{manualCount !== 1 ? 's' : ''} (crypto / bonds / mutual funds) require manual price updates.
+          <Info size={12} className="flex-shrink-0" /> {plural(manualCount, 'holding')} (crypto / bonds / mutual funds) need{manualCount === 1 ? 's' : ''} manual price updates.
         </p>
       )}
       {refreshError && <p className="text-xs mb-3" style={{ color: 'var(--negative-strong)' }}>{refreshError}</p>}
       {!refreshError && <div className="mb-4" />}
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
-        <div className="card p-4 min-w-0">
-          <p className="text-muted text-xs mb-1">Portfolio Value</p>
-          <p className="text-xl font-bold text-primary break-words" title={fmt(totalValue)}>{fmtCompact(totalValue)}</p>
-          <p className="text-muted text-xs mt-0.5">
-            {consolidatedInvestments.length} holding{consolidatedInvestments.length !== 1 ? 's' : ''}
-            {investments.length > consolidatedInvestments.length && (
-              <span> · {investments.length - consolidatedInvestments.length} lot{investments.length - consolidatedInvestments.length !== 1 ? 's' : ''} merged</span>
-            )}
-          </p>
-        </div>
-        <div className="card p-4 min-w-0">
-          <p className="text-muted text-xs mb-1">Total Gain / Loss</p>
-          <p className="text-xl font-bold break-words" style={{ color: totalGL >= 0 ? 'var(--positive-strong)' : 'var(--negative-strong)' }} title={fmt(totalGL)}>
-            {totalGL >= 0 ? '+' : ''}{fmtCompact(totalGL)}
-          </p>
-          <p className="text-muted text-xs mt-0.5">vs cost basis</p>
-        </div>
-        <div className="card p-4 min-w-0">
-          <p className="text-muted text-xs mb-1">Total Return</p>
-          <p className="text-xl font-bold break-words" style={{ color: totalGL >= 0 ? 'var(--positive-strong)' : 'var(--negative-strong)' }}>
-            {totalRet}%
-          </p>
-          <p className="text-muted text-xs mt-0.5">all time</p>
-        </div>
+      {/* Stat cards — same StatCard (colored left edge) as the rest of the app */}
+      {/* The total itself is the big number on the graph card below */}
+      {investments.length === 0 && (
+        <div className="mb-3"><StatCard label="Portfolio Value" value={fmt(totalValue)} tone="#1f6fb2" sub="No holdings yet" /></div>
+      )}
+      <div className="grid grid-cols-2 gap-3 mb-6">
+        <StatCard label="Total Gain / Loss" value={`${totalGL >= 0 ? '+' : '−'}${fmtCompact(Math.abs(totalGL))}`} sub="vs cost basis"
+          tone={totalGL >= 0 ? '#10b981' : '#ef4444'}
+          valueStyle={{ color: totalGL >= 0 ? 'var(--positive-strong)' : 'var(--negative-strong)' }} />
+        <StatCard label="Total Return" value={`${totalRet}%`} sub="all time"
+          tone={totalGL >= 0 ? '#10b981' : '#ef4444'}
+          valueStyle={{ color: totalGL >= 0 ? 'var(--positive-strong)' : 'var(--negative-strong)' }} />
       </div>
+
+      {/* Portfolio value over time */}
+      {investments.length > 0 && <PortfolioValueChart holdings={investments} dark={dark} />}
 
       {/* Holdings table */}
       <div className="card p-5 mb-6">
         <div className="flex items-center gap-2 mb-4 font-semibold text-primary text-sm">
           <PieChartIcon size={16} /><span>Portfolio Holdings</span>
+          {consolidatedInvestments.length > 0 && (
+            <span className="text-xs text-muted font-normal ml-auto whitespace-nowrap">
+              {plural(consolidatedInvestments.length, 'holding')}{investments.length > consolidatedInvestments.length && ` · ${plural(investments.length - consolidatedInvestments.length, 'lot')} merged`}
+            </span>
+          )}
         </div>
         {investments.length === 0 ? (
           <EmptyState Icon={BarChart3} title="No Investments Yet" sub="Add your first investment to start tracking performance.">
@@ -866,35 +829,6 @@ export default function Investments() {
           <div>{consolidatedInvestments.map(renderRow)}</div>
         )}
       </div>
-
-      {/* Portfolio Growth */}
-      {growthSeriesFull.length > 0 && (
-        <div className="card p-5 mb-6">
-          <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
-            <div className="flex items-center gap-2 font-semibold text-primary text-sm"><TrendingUp size={16} /><span>Portfolio Growth</span></div>
-            <SegTabs small active={growthRange} onChange={setGrowthRange}
-              tabs={[{ value: '1w', label: '1W' }, { value: '1m', label: '1M' }, { value: '1y', label: '1Y' }, { value: 'all', label: 'All' }]} />
-          </div>
-          {growthData.length < 2 ? (
-            <div className="text-center py-10 text-muted text-sm">No purchases in this range</div>
-          ) : (
-            <>
-              <ResponsiveContainer width="100%" height={220}>
-                <LineChart data={growthData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--card-border)" />
-                  <XAxis dataKey="date" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={fmtCompact} />
-                  <Tooltip formatter={v => fmt(v)} contentStyle={{ background: dark ? '#111' : '#fff', border: '1px solid var(--card-border)', borderRadius: 10, fontSize: 13 }} />
-                  <Legend content={renderLegend} />
-                  <Line type="monotone" dataKey="cost"  name="Invested"       stroke={lineColorCost}  strokeWidth={2}   dot={{ r: 3 }} />
-                  <Line type="monotone" dataKey="value" name="Current Value" stroke={lineColorValue} strokeWidth={2.5} dot={{ r: 3 }} />
-                </LineChart>
-              </ResponsiveContainer>
-              <p className="text-muted text-xs mt-2">Cumulative cost basis vs. current value as holdings were added — not day-to-day market movement.</p>
-            </>
-          )}
-        </div>
-      )}
 
       {/* Charts */}
       <div className={`grid gap-6 mb-6 ${sectorData.length > 0 && typeData.length > 0 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
@@ -947,7 +881,7 @@ export default function Investments() {
                   onClick={(_, i) => setTypeActiveIndex(prev => (prev === i ? null : i))}
                   style={{ cursor: 'pointer' }}>
                   {typeData.map((t, i) => (
-                    <Cell key={i} fill={pieColors(dark)[(i + 4) % pieColors(dark).length]} fillOpacity={pieCellOpacity(typeActiveIndex, i)} />
+                    <Cell key={i} fill={pieColors(dark)[i % pieColors(dark).length]} fillOpacity={pieCellOpacity(typeActiveIndex, i)} />
                   ))}
                 </Pie>
                 <Tooltip formatter={v => fmt(v)} contentStyle={pieTooltipStyle(dark)} itemStyle={pieTooltipItemStyle} labelStyle={pieTooltipLabelStyle} />
@@ -961,7 +895,7 @@ export default function Investments() {
                   onMouseLeave={() => setTypeActiveIndex(null)}
                   onClick={() => setTypeActiveIndex(prev => (prev === i ? null : i))}>
                   <span className="flex items-center gap-1 min-w-0">
-                    <span className="w-2 h-2 rounded-full inline-block flex-shrink-0" style={{ background: pieColors(dark)[(i + 4) % pieColors(dark).length] }} />
+                    <span className="w-2 h-2 rounded-full inline-block flex-shrink-0" style={{ background: pieColors(dark)[i % pieColors(dark).length] }} />
                     <span className="text-muted truncate">{t.name}</span>
                   </span>
                   <span className="font-medium text-primary flex-shrink-0 ml-2">{fmtCompact(t.value)}</span>

@@ -14,12 +14,12 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../App'
 import { useTransactions } from '../hooks/useTransactions'
-import { fmtCurrency as fmt, fmtCompact } from '../lib/format'
+import { fmtCurrency as fmt, fmtCompact, fmtDate, localDateKey, plural } from '../lib/format'
 import { netWorthHistory } from '../lib/netWorthHistory'
 import { useDarkMode } from '../hooks/useDarkMode'
 import { PageHeader, EmptyState, PageSkeleton } from '../components/ui'
 
-const today = () => new Date().toISOString().split('T')[0]
+const today = () => localDateKey()
 const CATEGORIES = ['Real Estate', 'Vehicle', 'Electronics', 'Jewelry', 'Savings', 'Cash', 'Other']
 const CAT_ICONS  = { 'Real Estate': Home, Vehicle: Car, Electronics: Laptop, Jewelry: Gem, Savings: Landmark, Cash: Banknote, Other: Package }
 
@@ -168,17 +168,21 @@ export default function NetWorth() {
       {/* Breakdown Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
         {breakdown.map(item => (
-          <div key={item.label} className="card p-4">
-            <div className="flex items-center justify-between">
-              <div className="min-w-0">
-                <p className="text-muted text-xs mb-1 font-semibold">{item.label}</p>
-                <p className={`text-xl font-black tnum ${item.negative ? '' : 'text-primary'}`}
-                  style={item.negative ? { color: 'var(--negative-strong)' } : undefined}>
-                  {item.negative ? '-' : ''}{fmt(Math.abs(item.value))}
-                </p>
-              </div>
-              <span className="opacity-30 flex-shrink-0"><item.Icon size={24} /></span>
+          <div key={item.label} className="card p-4 min-w-0">
+            {/* Icon sits with the label (like every other stat card) so long amounts never bump into it */}
+            <div className="flex items-center gap-1.5 mb-1">
+              <item.Icon size={13} className="text-muted flex-shrink-0" />
+              <p className="text-muted text-xs font-semibold truncate">{item.label}</p>
             </div>
+            {(() => {
+              const neg = item.negative && Math.abs(item.value) >= 0.005 // no red "-$0.00"
+              return (
+                <p className={`text-lg sm:text-xl font-black tnum whitespace-nowrap ${neg ? '' : 'text-primary'}`}
+                  style={neg ? { color: 'var(--negative-strong)' } : undefined}>
+                  {neg ? '-' : ''}{fmt(Math.abs(item.value))}
+                </p>
+              )
+            })()}
           </div>
         ))}
       </div>
@@ -234,7 +238,7 @@ export default function NetWorth() {
               </div>
             </div>
             <p className="text-2xl font-bold text-primary">{fmt(item.value)}</p>
-            <p className="text-muted text-sm mt-1">Purchased: {item.purchase_date}</p>
+            <p className="text-muted text-sm mt-1">Purchased {fmtDate(item.purchase_date)}</p>
           </div>
         ))}
       </div>

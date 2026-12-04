@@ -66,3 +66,52 @@ export function detectBankIncomeFrequencies(bankIncome) {
   })
   return totals
 }
+
+// Predicts upcoming paychecks for the Subscriptions › Bill Calendar. Uses the same payer
+// grouping and cadence rules as detectBankIncomeFrequencies, but judges regularity on each
+// payer's most recent deposits (a job change years ago shouldn't hide today's paycheck) and
+// returns when the next deposit should land, rolled forward to today or later.
+// A payer with no deposit in the last `staleDays` is left out (it has probably stopped).
+// Returns [{ label, amount, frequency, nextDate: 'YYYY-MM-DD' }].
+export function detectBankIncomeSchedules(bankIncome, { today = new Date(), recent = 6, staleDays = 180 } = {}) {
+  const groups = {}
+  ;(bankIncome || []).forEach(item => {
+    if (!item?.date) return
+    const key = groupKey(item)
+    ;(groups[key] ||= []).push(item)
+  })
+  const day0 = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12)
+  const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const parse = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d, 12) }
+
+  const out = []
+  Object.values(groups).forEach(items => {
+    const sorted = [...items].sort((a, b) => parse(a.date) - parse(b.date)).slice(-recent)
+    if (sorted.length < 2) return
+    const gaps = []
+    for (let i = 1; i < sorted.length; i++) gaps.push(Math.round((parse(sorted[i].date) - parse(sorted[i - 1].date)) / MS_PER_DAY))
+    const avgGap = gaps.reduce((s, g) => s + g, 0) / gaps.length
+    const cadence = classifyCadence(avgGap)
+    if (!cadence || !gaps.every(g => Math.abs(g - avgGap) <= cadence.tolerance)) return
+
+    const last = sorted[sorted.length - 1]
+    const lastDate = parse(last.date)
+    if ((day0 - lastDate) / MS_PER_DAY > staleDays) return
+
+    const next = new Date(lastDate)
+    const step = () => {
+      if (cadence.frequency === 'monthly') next.setMonth(next.getMonth() + 1)
+      else next.setDate(next.getDate() + (cadence.frequency === 'weekly' ? 7 : 14))
+    }
+    step()
+    for (let guard = 0; next < day0 && guard < 400; guard++) step()
+
+    out.push({
+      label: (last.description || last.merchant || last.source || 'Paycheck').trim(),
+      amount: Math.round(sorted.reduce((s, i) => s + Number(i.amount), 0) / sorted.length * 100) / 100,
+      frequency: cadence.frequency,
+      nextDate: key(next),
+    })
+  })
+  return out.sort((a, b) => a.nextDate.localeCompare(b.nextDate))
+}

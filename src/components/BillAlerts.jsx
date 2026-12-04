@@ -6,7 +6,7 @@
 // shares them with:
 //   • BillBell — the bell in the top bar / sidebar, with a badge counting
 //     charges due in 1–3 days that the user hasn't looked at yet.
-//   • UpcomingBillsCard (Home) — everything due in the next 30 days.
+//   (Home used to show an UpcomingBillsCard here; removed Dec 2026.)
 // Both honor the "Bill & subscription alerts" on/off setting.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -175,6 +175,7 @@ export function FreshnessNote({ className = '' }) {
 
 export function BillBell({ placement = 'mobile' }) {
   const ctx = useBillAlerts()
+  const { isPro } = useUpgrade()
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
   const location = useLocation()
@@ -197,10 +198,10 @@ export function BillBell({ placement = 'mobile' }) {
     if (!open) markAlertsSeen()
     setOpen(o => !o)
   }
+  // The full 30-day list used to live on Home; it's now the Subscriptions › Bill Calendar tab (Pro).
   const seeAll = () => {
     setOpen(false)
-    navigate('/')
-    setTimeout(() => document.getElementById('upcoming-bills')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
+    navigate('/subscriptions?tab=calendar')
   }
   const size = placement === 'mobile' ? 'w-9 h-9' : 'w-8 h-8'
 
@@ -229,10 +230,10 @@ export function BillBell({ placement = 'mobile' }) {
             <div>{alerts.map(a => <ChargeRow key={a.key} charge={a} compact />)}</div>
           )}
 
-          {upcoming.length > 0 && (
+          {isPro && upcoming.length > 0 && (
             <button onClick={seeAll} className="w-full text-sm font-bold mt-3 inline-flex items-center justify-center gap-1.5"
               style={{ color: 'var(--accent)' }}>
-              See all {upcoming.length} upcoming in the next 30 days <ArrowRight size={14} />
+              See all {upcoming.length} upcoming on the calendar <ArrowRight size={14} />
             </button>
           )}
           <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--card-border)' }}><FreshnessNote /></div>

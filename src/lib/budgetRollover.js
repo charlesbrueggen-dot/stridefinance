@@ -1,3 +1,4 @@
+import { localMonthKey } from './format'
 // src/lib/budgetRollover.js
 // Envelope-style rollover for a single budget row: carries unspent (or
 // overspent) amounts from prior months into this month's effective limit.
@@ -12,7 +13,7 @@ export function computeRolloverCarry(budget, allExpenses, viewMonth, monthsBack 
   let carry = 0
   for (let i = monthsBack; i >= 1; i--) {
     const d = new Date(y0, m0 - 1 - i, 1)
-    const key = d.toISOString().slice(0, 7)
+    const key = localMonthKey(d)
     if (createdMonth && key < createdMonth) continue // budget didn't exist yet that month
     const spent = allExpenses
       .filter(e => e.date && e.date.slice(0, 7) === key && e.category === budget.category && (e.subcategory || 'Other') === budget.subcategory)

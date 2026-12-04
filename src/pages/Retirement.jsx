@@ -13,7 +13,7 @@ import { useAuth } from '../App'
 import { useIsPro } from '../hooks/useIsPro'
 import ProGate from '../components/ProGate'
 import { PageHeader, PageSkeleton } from '../components/ui'
-import { fmtCompact } from '../lib/format'
+import { fmtCompact, plural } from '../lib/format'
 import {
   DEFAULT_RETIREMENT_INPUTS, normalizeInputs, projectRetirement, retireAgeScenarios,
   simulateRetirement, successLabel, improvePlan, addScenario, removeScenario, loadScenario,
@@ -88,12 +88,13 @@ function Section({ title, summary, open, onToggle, first, children }) {
     <div className={`py-4 last:pb-0 ${first ? 'pt-0' : ''}`} style={first ? undefined : { borderTop: '1px solid var(--card-border)' }}>
       <button type="button" onClick={onToggle} aria-expanded={open}
         className="w-full flex items-center justify-between gap-3 text-left">
-        <span className="text-sm font-black text-primary">{title}</span>
-        <span className="flex items-center gap-2 min-w-0">
-          {!open && summary && <span className="text-xs text-muted truncate">{summary}</span>}
-          <ChevronDown size={16} className="text-muted flex-shrink-0"
-            style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+        {/* Title on top, summary underneath — so long titles never squeeze the summary */}
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-black text-primary">{title}</span>
+          {summary && <span className="block text-xs text-muted truncate mt-0.5">{summary}</span>}
         </span>
+        <ChevronDown size={16} className="text-muted flex-shrink-0"
+          style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
       </button>
       {open && <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3 mt-3">{children}</div>}
     </div>
@@ -126,13 +127,13 @@ function HowItWorks({ lifeExpectancy }) {
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
   }, [open])
   return (
-    <span ref={ref} className="relative inline-block">
+    <span ref={ref} className="relative inline-block flex-shrink-0">
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-        className="text-xs text-muted hover:text-primary inline-flex items-center gap-1 underline underline-offset-2">
+        className="text-xs text-muted hover:text-primary inline-flex items-center gap-1 whitespace-nowrap underline underline-offset-2">
         <Info size={12} /> How this works
       </button>
       {open && (
-        <span role="dialog" className="absolute right-0 top-6 z-20 w-64 rounded-xl p-3 text-xs text-primary leading-relaxed"
+        <span role="dialog" className="absolute left-0 top-6 z-20 w-64 max-w-[80vw] rounded-xl p-3 text-xs text-primary leading-relaxed"
           style={{ background: 'var(--modal-bg)', border: '1px solid var(--card-border)', boxShadow: '0 8px 24px var(--shadow-color)' }}>
           We play out {SIMULATION_RUNS.toLocaleString()} possible futures where returns swing up and down around your
           average each year. Your chance of success is the share of those futures where the money lasts to {lifeExpectancy}.
@@ -167,7 +168,8 @@ export default function Retirement() {
   const [loaded, setLoaded] = useState(false)
   const [portfolio, setPortfolio] = useState(0)
   const [saveState, setSaveState] = useState('')
-  const [open, setOpen] = useState({ you: true, saving: true, needs: true, events: false, assumptions: false })
+  // Every section starts closed; the one-line summaries show what's inside.
+  const [open, setOpen] = useState({ you: false, saving: false, needs: false, events: false, assumptions: false })
   const [scenarioName, setScenarioName] = useState('')
   const [scenarioMsg, setScenarioMsg] = useState('')
   const saveTimer = useRef(null)
@@ -181,7 +183,6 @@ export default function Retirement() {
       if (plan?.inputs) {
         const saved = normalizeInputs(plan.inputs)
         setInputs(saved)
-        if (saved.lifeEvents.length) setOpen(o => ({ ...o, events: true }))
       }
       setPortfolio((inv || []).reduce((s, i) => s + Number(i.shares) * Number(i.current_price || i.avg_cost), 0))
       setLoaded(true)
@@ -310,7 +311,7 @@ export default function Retirement() {
           </Section>
 
           <Section title="Life events" open={open.events} onToggle={() => setOpen(o => ({ ...o, events: !o.events }))}
-            summary={events.length ? `${events.length} added` : 'None'}>
+            summary={events.length ? plural(events.length, 'event') : 'None added'}>
             <div className="sm:col-span-2 lg:col-span-1 xl:col-span-2 space-y-2">
               <p className="text-xs text-muted">One-time costs or money coming in, like a house down payment or an inheritance.</p>
               {events.map(e => (
@@ -360,8 +361,9 @@ export default function Retirement() {
             <>
               {/* Headline */}
               <div className="card p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="text-sm text-muted font-semibold">Chance your money lasts to {clean.lifeExpectancy}</p>
+                {/* Title, then the "How this works" link on its own line — no squeezing */}
+                <div className="flex flex-col items-start gap-0.5">
+                  <p className="text-sm text-muted font-semibold leading-snug">Chance your money lasts to {clean.lifeExpectancy}</p>
                   <HowItWorks lifeExpectancy={clean.lifeExpectancy} />
                 </div>
                 {sim ? (

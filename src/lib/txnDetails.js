@@ -14,7 +14,7 @@ export function hasValue(v) {
   return true
 }
 
-// "2026-12-03" → "Thursday, Dec 3, 2026". Date-only strings are parsed as a
+// "2026-12-03" → "Thu, Dec 3, 2026" (short, so it fits on one line on a phone). Date-only strings are parsed as a
 // LOCAL date (new Date('2026-12-03') would be UTC midnight, which shows as
 // the previous day in US time zones).
 export function formatFullDate(dateStr) {
@@ -22,7 +22,7 @@ export function formatFullDate(dateStr) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateStr))
   const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(dateStr)
   if (Number.isNaN(d.getTime())) return null
-  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 const SOURCE_LABELS = {

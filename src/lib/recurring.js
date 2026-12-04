@@ -1,3 +1,4 @@
+import { localDateKey } from './format'
 // src/lib/recurring.js
 // THE shared recurring-charge (subscription/bill) detector. Used by the
 // Subscriptions page, the Home insight/alerts, celebrations and the weekly
@@ -23,7 +24,7 @@ const MS_PER_DAY = 1000 * 60 * 60 * 24
 export const CATEGORIES = [
   'Streaming & Media', 'Music', 'Software & Cloud', 'Gaming',
   'Wellness & Education', 'Reading & News', 'Shopping & Delivery',
-  'Security & VPN', 'Other',
+  'Security & VPN', 'Bills & Utilities', 'Other',
 ]
 
 // Curated list of common subscription billers. `aliases` are lowercase
@@ -121,7 +122,7 @@ export function addInterval(dateStr, frequency) {
   if (frequency === 'weekly') d.setDate(d.getDate() + 7)
   else if (frequency === 'yearly') d.setFullYear(d.getFullYear() + 1)
   else d.setMonth(d.getMonth() + 1)
-  return d.toISOString().split('T')[0]
+  return localDateKey(d)
 }
 
 export function computeNextBillingDate(lastChargeDate, frequency) {
@@ -144,7 +145,7 @@ export function rollForward(dateStr, frequency, todayStr = localToday()) {
 
 // Today's date as 'YYYY-MM-DD' in local time.
 export function localToday(now = new Date()) {
-  return now.toLocaleDateString('en-CA')
+  return localDateKey(now)
 }
 
 export function daysUntil(dateStr, todayStr = localToday()) {
