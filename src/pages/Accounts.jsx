@@ -24,6 +24,7 @@ import MerchantLogo from '../components/MerchantLogo'
 import { DATE_RANGE_OPTIONS, inDateRange } from '../lib/dateRange'
 import SwipeableRow from '../components/SwipeableRow'
 import TransactionRow from '../components/TransactionRow'
+import ImportReminderBanner from '../components/ImportReminderBanner'
 import { buildTxnDetails } from '../lib/txnDetails'
 
 const today = () => new Date().toISOString().split('T')[0]
@@ -433,6 +434,9 @@ export default function Accounts() {
             sub={`${accounts.filter(a => a.type === 'Credit Card').length} cards`} />
         </div>
       )}
+
+      {/* Phase 5: free users' "last import was N days ago" reminder */}
+      {tab !== 'import' && <ImportReminderBanner userId={user.id} onImportNow={() => setTab('import')} />}
 
       {/* Tabs — sized to always fit on one line, even on small phones */}
       <div className="flex flex-wrap gap-1 mb-5">

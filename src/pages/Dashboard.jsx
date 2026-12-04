@@ -10,6 +10,7 @@ import {
 import ProLock, { ProBadge, useProLocked } from '../components/ProLock'
 import { useUpgrade } from '../components/UpgradeModal'
 import FreeInsightCard from '../components/FreeInsightCard'
+import ImportReminderBanner from '../components/ImportReminderBanner'
 import { pieStrokeProps, PIE_COLORS_LIGHT, PIE_COLORS_DARK, renderActivePieSector, pieCellOpacity, sortByValueDesc } from '../lib/chartTheme'
 import { fmtCurrency as fmt } from '../lib/format'
 import { useDarkMode } from '../hooks/useDarkMode'
@@ -252,6 +253,9 @@ export default function Dashboard() {
           )}
         </div>
       </PageHeader>
+
+      {/* ── LAST IMPORT REMINDER (free users, last import > 7 days ago) ── */}
+      <ImportReminderBanner userId={user.id} />
 
       {/* ── SAFE TO SPEND + LAST MONTH'S RECAP ── */}
       <SafeToSpendCard data={safeToSpend} onToggleGoals={toggleGoals} />
