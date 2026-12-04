@@ -2,7 +2,7 @@
 // "Your October in review" — last month at a glance (math in src/lib/monthlyRecap.js).
 // Dismissible per month; a small pill brings it back.
 import { useState } from 'react'
-import { CalendarCheck, X, TrendingDown, TrendingUp, Sparkles, AlertTriangle, CheckCircle2, Info } from 'lucide-react'
+import { CalendarCheck, X, TrendingDown, TrendingUp, AlertTriangle, CheckCircle2, Info } from 'lucide-react'
 import { fmtCurrency as fmt, plural } from '../lib/format'
 import { monthName } from '../lib/monthlyRecap'
 
@@ -92,7 +92,7 @@ export default function MonthlyRecap({ recap, storageKey }) {
           )}
         </div>
         <div>
-          <p className="text-xs font-bold text-muted mb-2 flex items-center gap-1"><Sparkles size={12} /> Highlights</p>
+          <p className="text-xs font-bold text-muted mb-2">Highlights</p>
           {recap.highlights.length === 0 ? (
             <p className="text-sm text-muted">A steady month — nothing unusual stood out.</p>
           ) : recap.highlights.slice(0, 5).map((h, i) => {

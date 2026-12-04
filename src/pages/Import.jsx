@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef } from 'react'
 import {
-  Sparkle, Check, Cloud, AlertTriangle, PartyPopper, Zap, RefreshCw,
+  Check, Cloud, AlertTriangle, PartyPopper, Zap, RefreshCw,
 } from 'lucide-react'
 // `supabase` was accidentally dropped from this import in an earlier commit,
 // which made the preview/import steps crash ("supabase is not defined").
@@ -495,7 +495,7 @@ export default function Import() {
                     )}
                     {row.aiCategorized && (
                       <span className="text-xs px-1.5 py-0.5 rounded font-semibold inline-flex items-center gap-1" style={{ background: 'var(--info-bg)', color: 'var(--info)' }}>
-                        <Sparkle size={10} /> AI
+                        Auto
                       </span>
                     )}
                   </div>
@@ -515,23 +515,21 @@ export default function Import() {
           </div>
 
           {needsAICount > 0 && (
-            <div className="mb-4 p-3 rounded-xl flex items-center justify-between gap-3 flex-wrap"
-              style={{ background: 'var(--info-bg)', border: '1px solid var(--info)' }}>
-              <p className="text-xs flex items-center gap-1" style={{ color: 'var(--info)' }}>
-                <Sparkle size={12} /> {needsAICount} transaction{needsAICount === 1 ? '' : 's'} couldn't be auto-categorized confidently
-                {isPro ? '.' : ' — they\'ll import as Wants/Other (or Transfer In/Other).'}
+            <div className="mb-4 p-4 rounded-xl flex items-center justify-between gap-3 flex-wrap"
+              style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
+              <p className="text-sm text-primary">
+                We weren't sure how to categorize {needsAICount} transaction{needsAICount === 1 ? '' : 's'}.
+                {isPro ? '' : <span className="text-muted"> They'll import as Wants/Other, or Transfer In/Other for money coming in.</span>}
               </p>
               {isPro ? (
                 <button type="button" onClick={handleAICategorize} disabled={aiCategorizing}
-                  className="text-xs font-bold px-3 py-1.5 rounded-lg flex-shrink-0 disabled:opacity-50"
-                  style={{ background: 'var(--info)', color: '#fff' }}>
-                  {aiCategorizing ? 'Categorizing…' : `✨ AI Categorize ${needsAICount}`}
+                  className="btn-primary text-sm flex-shrink-0" style={{ padding: '7px 14px' }}>
+                  {aiCategorizing ? 'Categorizing…' : `Categorize ${needsAICount} for me`}
                 </button>
               ) : (
                 <button type="button" onClick={handleUpgrade} disabled={upgrading}
-                  className="text-xs font-bold px-3 py-1.5 rounded-lg flex-shrink-0 disabled:opacity-50 inline-flex items-center gap-1"
-                  style={{ background: 'var(--info)', color: '#fff' }}>
-                  <Zap size={11} /> {upgrading ? 'Redirecting…' : 'Upgrade to Pro to AI-categorize'}
+                  className="btn-secondary text-sm flex-shrink-0" style={{ padding: '7px 14px' }}>
+                  {upgrading ? 'Opening checkout…' : 'Categorize them with Pro'}
                 </button>
               )}
             </div>

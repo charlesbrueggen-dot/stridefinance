@@ -1,5 +1,5 @@
 // src/components/MilestoneCelebrator.jsx
-// Phase 6: shows a small, tasteful toast (with a light confetti burst) when
+// Phase 6: shows a small, quiet toast when
 // the user earns a milestone — 3 weeks under budget, a goal hitting
 // 25/50/75/100%, first import / budget / goal. Works for free and Pro users.
 //
@@ -9,16 +9,17 @@
 // for next time.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { X } from 'lucide-react'
+import { X, Trophy, Target, PartyPopper, Download, Wallet, Flag } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useTransactions } from '../hooks/useTransactions'
 import { computeEarnedMilestones, nextCelebration } from '../lib/milestones'
 import { localToday } from '../lib/recurring'
 import { DATA_CHANGED } from '../lib/dataEvents'
 
+const ICONS = { trophy: Trophy, target: Target, party: PartyPopper, import: Download, budget: Wallet, goal: Flag }
+
 const MAX_PER_VISIT = 3
 const AUTO_HIDE_MS = 7000
-const CONFETTI_COLORS = ['var(--positive)', 'var(--warning)', 'var(--info)', 'var(--accent)', 'var(--negative)']
 
 export default function MilestoneCelebrator({ userId }) {
   const { transactions, loading: txLoading } = useTransactions()
@@ -85,12 +86,9 @@ export default function MilestoneCelebrator({ userId }) {
   return (
     <div className="milestone-toast-wrap" role="status" aria-live="polite">
       <div className="milestone-toast" key={current.key}>
-        <div className="milestone-confetti" aria-hidden="true">
-          {Array.from({ length: 14 }, (_, i) => (
-            <span key={i} style={{ '--i': i, background: CONFETTI_COLORS[i % CONFETTI_COLORS.length] }} />
-          ))}
+        <div className="icon-chip" aria-hidden="true">
+          {(() => { const Icon = ICONS[current.icon] || Trophy; return <Icon size={18} /> })()}
         </div>
-        <div className="milestone-emoji" aria-hidden="true">{current.emoji}</div>
         <div className="flex-1 min-w-0">
           <p className="font-black text-sm text-primary">{current.title}</p>
           <p className="text-xs text-muted mt-0.5">{current.message}</p>

@@ -5,7 +5,7 @@ import { useState, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Landmark, PiggyBank, CreditCard, TrendingUp, Banknote,
-  ArrowUpRight, ArrowDownRight, ArrowLeftRight, Sparkle, Zap, Link2,
+  ArrowUpRight, ArrowDownRight, ArrowLeftRight, Zap, Link2,
   FlaskConical, AlertTriangle, RefreshCw, Check, Pencil, Trash2, X,
   ClipboardList, Download, ListFilter,
 } from 'lucide-react'
@@ -818,7 +818,7 @@ export default function Accounts() {
                             {txn.auto_categorized && (
                               <span className="txn-badge" title="Category picked automatically"
                                 style={{ background: 'var(--info-bg)', color: 'var(--info)' }}>
-                                <Sparkle size={10} /> auto
+                                auto
                               </span>
                             )}
                             {!isOwn && (
@@ -955,7 +955,7 @@ export default function Accounts() {
                 <div className="flex gap-2 flex-wrap">
                   {CARD_COLORS.map(c => (
                     <button key={c} type="button" onClick={() => setAccForm(f => ({ ...f, color: c }))}
-                      className="w-8 h-8 rounded-full border-2 transition-transform hover:scale-110"
+                      className="w-8 h-8 rounded-full border-2 transition-opacity hover:opacity-80"
                       style={{ background: c, borderColor: accForm.color === c ? 'var(--text-primary)' : 'transparent' }} />
                   ))}
                 </div>
@@ -1006,7 +1006,7 @@ export default function Accounts() {
                   <div className="mt-2 flex items-center justify-between rounded-xl px-3 py-2"
                     style={{ background: 'var(--info-bg)', border: '1px solid var(--info)' }}>
                     <p className="text-xs flex items-center gap-1" style={{ color: 'var(--info)' }}>
-                      <Sparkle size={12} /> Suggested: <strong>{autoSuggest.kind}</strong>
+                      Suggested: <strong>{autoSuggest.kind}</strong>
                       {autoSuggest.category ? ` · ${autoSuggest.category} › ${autoSuggest.subcategory}` : ''}
                     </p>
                     <button type="button" onClick={applyAutoSuggest}

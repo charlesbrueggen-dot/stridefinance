@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Outlet, useLocation, Link } from 'react-router-dom'
 import {
-  LayoutDashboard, Sparkle, ArrowUpRight, ArrowDownRight, DollarSign,
+  LayoutDashboard, MessageCircle, ArrowUpRight, ArrowDownRight, DollarSign,
   Landmark, PieChart, BarChart3, Target, HandCoins, Repeat, Moon, Sun, X,
   MoreHorizontal, Settings as SettingsIcon, AlertTriangle, RefreshCw, Sunset,
 } from 'lucide-react'
@@ -11,6 +11,7 @@ import { netWorthHistory } from '../lib/netWorthHistory'
 import { fmtCompact } from '../lib/format'
 import Sparkline from './Sparkline'
 import { BillBell } from './BillAlerts'
+import { useUpgrade } from './UpgradeModal'
 
 // Grouped navigation — every route keeps working, they're just organized by intent.
 const NAV_SECTIONS = [
@@ -20,6 +21,7 @@ const NAV_SECTIONS = [
       { path: '/', label: 'Dashboard', Icon: LayoutDashboard },
       { path: '/networth', label: 'Net Worth', Icon: DollarSign },
       { path: '/analytics', label: 'Analytics', Icon: BarChart3 },
+      { path: '/coach', label: 'Coach', Icon: MessageCircle, pro: true },
     ],
   },
   {
@@ -46,7 +48,7 @@ const NAV_SECTIONS = [
 const BOTTOM_ITEMS = [
   { path: '/', label: 'Home', Icon: LayoutDashboard },
   { path: '/accounts', label: 'Accounts', Icon: Landmark },
-  { path: '/coach', label: 'Coach', Icon: Sparkle },
+  { path: '/coach', label: 'Coach', Icon: MessageCircle },
   { path: '/analytics', label: 'Analytics', Icon: BarChart3 },
 ]
 
@@ -95,13 +97,13 @@ export default function Layout({ dark, setDark, look, setLook }) {
   const { user } = useAuth()
   const location = useLocation()
   const { error: txnLoadError } = useTransactions()
+  const { isPro, proLoading } = useUpgrade()
   const [bannerDismissed, setBannerDismissed] = useState(false)
 
   // Close the "More" sheet whenever the route changes
   useEffect(() => { setMoreOpen(false) }, [location.pathname])
 
   const isActive = path => location.pathname === path
-  const onCoach = location.pathname === '/coach'
   // Highlight "More" when the current page lives inside the sheet
   const moreActive = MORE_ITEMS.some(i => isActive(i.path))
 
@@ -131,39 +133,28 @@ export default function Layout({ dark, setDark, look, setLook }) {
               <p className="nav-section-title">{section.title}</p>
               {section.items.map(item => (
                 <Link key={item.path} to={item.path}
+                  aria-current={isActive(item.path) ? 'page' : undefined}
+                  aria-current={isActive(item.path) ? 'page' : undefined}
                   className={`nav-item mb-0.5 ${isActive(item.path) ? 'nav-item-active' : ''}`}>
-                  <item.Icon size={17} />
-                  <span>{item.label}</span>
+                  <item.Icon size={18} />
+                  <span className="flex-1">{item.label}</span>
+                  {item.pro && !isPro && !proLoading && <span className="nav-pro">Pro</span>}
                 </Link>
               ))}
             </div>
           ))}
-
-          {/* AI Coach — pinned callout */}
-          <Link to="/coach" className="no-underline block mt-5">
-            <div className={`coach-callout rounded-2xl p-3.5 transition-transform hover:-translate-y-0.5 ${onCoach ? 'coach-callout-active' : ''}`}>
-              <div className="flex items-center gap-2.5">
-                <div className="coach-chip w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0">
-                  <Sparkle size={16} />
-                </div>
-                <div className="min-w-0">
-                  <p className="coach-title font-black text-xs">Stride Coach</p>
-                  <p className="coach-sub text-xs truncate">Ask your AI coach</p>
-                </div>
-              </div>
-            </div>
-          </Link>
         </nav>
+
 
         {/* Sidebar footer: settings, theme, account, sign out */}
         <div className="px-4 py-4" style={{ borderTop: '1px solid var(--card-border)' }}>
           <Link to="/settings" className={`nav-item mb-1 ${isActive('/settings') ? 'nav-item-active' : ''}`}>
-            <SettingsIcon size={16} />
+            <SettingsIcon size={18} />
             <span>Settings</span>
           </Link>
           <button onClick={() => setDark(!dark)}
-            className="nav-item w-full mb-1" style={{ background: 'var(--nav-soft)' }}>
-            {dark ? <Sun size={16} /> : <Moon size={16} />}
+            className="nav-item w-full mb-1">
+            {dark ? <Sun size={18} /> : <Moon size={18} />}
             <span>{dark ? 'Light mode' : 'Dark mode'}</span>
           </button>
           <p className="text-xs text-muted truncate mt-2 px-1">{user?.email}</p>
@@ -179,14 +170,12 @@ export default function Layout({ dark, setDark, look, setLook }) {
           </Link>
           <div className="flex items-center gap-2">
             <BillBell placement="mobile" />
-            <button onClick={() => setDark(!dark)}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-primary"
-              style={{ background: 'var(--nav-soft)' }}>
-              {dark ? <Sun size={17} /> : <Moon size={17} />}
+            <button onClick={() => setDark(!dark)} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="icon-btn">
+              {dark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-            <button onClick={() => setMoreOpen(true)}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-primary"
-              style={{ background: 'var(--nav-soft)' }}>
+            <button onClick={() => setMoreOpen(true)} aria-label="More pages" aria-haspopup="dialog"
+              className="icon-btn">
               <MoreHorizontal size={18} />
             </button>
           </div>
@@ -198,8 +187,9 @@ export default function Layout({ dark, setDark, look, setLook }) {
         <div className="fixed inset-0 z-50 lg:hidden" onClick={() => setMoreOpen(false)}>
           <div className="absolute inset-0 bg-black/65 backdrop-blur-sm"></div>
           <div
-            className="absolute inset-x-0 bottom-0 rounded-t-3xl max-h-[85vh] overflow-y-auto"
-            style={{ background: 'var(--modal-bg)', borderTop: '1px solid var(--card-border)', animation: 'modal-pop 0.25s ease' }}
+            className="absolute inset-x-0 bottom-0 rounded-t-2xl max-h-[85vh] overflow-y-auto"
+            role="dialog" aria-modal="true" aria-label="More pages"
+            style={{ background: 'var(--modal-bg)', borderTop: '1px solid var(--card-border)', animation: 'sheet-in 0.2s ease-out' }}
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-6 pt-5 pb-3">
@@ -207,14 +197,14 @@ export default function Layout({ dark, setDark, look, setLook }) {
                 <Logo dark={dark} size={32} />
                 <span className="font-black text-primary text-lg tracking-tight">Stride</span>
               </div>
-              <button onClick={() => setMoreOpen(false)} className="text-muted hover:text-primary"><X size={22} /></button>
+              <button onClick={() => setMoreOpen(false)} aria-label="Close" className="icon-btn"><X size={18} /></button>
             </div>
             <div className="px-4 pb-3 grid grid-cols-2 gap-2">
               {MORE_ITEMS.map(item => (
                 <Link key={item.path} to={item.path}
                   className={`nav-item ${isActive(item.path) ? 'nav-item-active' : ''}`}
                   style={{ border: '1px solid var(--card-border)' }}>
-                  <item.Icon size={17} />
+                  <item.Icon size={18} />
                   <span className="text-sm">{item.label}</span>
                 </Link>
               ))}
@@ -231,27 +221,17 @@ export default function Layout({ dark, setDark, look, setLook }) {
       <div className="bottomnav lg:hidden">
         {BOTTOM_ITEMS.map(item => {
           const active = isActive(item.path)
-          const coach = item.path === '/coach'
           return (
-            <Link key={item.path} to={item.path}
+            <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined}
               className={`bottomnav-item ${active ? 'bottomnav-item-active' : ''}`}>
-              <span className={coach ? 'flex items-center justify-center rounded-full' : ''}
-                style={coach ? {
-                  width: 34, height: 34, marginTop: -14,
-                  background: 'var(--coach-chip-bg)',
-                  color: 'var(--coach-chip-text)',
-                  border: '2px solid var(--coach-fab-ring)',
-                  boxShadow: '0 4px 14px var(--shadow-color)',
-                } : undefined}>
-                <item.Icon size={coach ? 17 : 19} />
-              </span>
+              <item.Icon size={20} />
               <span>{item.label}</span>
             </Link>
           )
         })}
         <button onClick={() => setMoreOpen(true)}
           className={`bottomnav-item ${moreActive ? 'bottomnav-item-active' : ''}`}>
-          <MoreHorizontal size={19} />
+          <MoreHorizontal size={20} />
           <span>More</span>
         </button>
       </div>
@@ -279,7 +259,7 @@ export default function Layout({ dark, setDark, look, setLook }) {
                   style={{ background: 'var(--negative)', color: '#fff' }}>
                   <RefreshCw size={12} /> Refresh
                 </button>
-                <button onClick={() => setBannerDismissed(true)} className="text-muted hover:text-primary"><X size={16} /></button>
+                <button onClick={() => setBannerDismissed(true)} aria-label="Dismiss" className="text-muted hover:text-primary p-1"><X size={16} /></button>
               </div>
             </div>
           )}

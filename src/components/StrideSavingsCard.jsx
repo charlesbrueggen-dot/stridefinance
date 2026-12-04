@@ -20,7 +20,7 @@ export default function StrideSavingsCard({ className = 'mb-4' }) {
   const flagged = items.filter(i => i.stillCharging)
 
   return (
-    <div className={`card p-4 sm:p-5 ${className}`} style={{ borderLeft: '3px solid var(--positive)' }}>
+    <div className={`card p-4 sm:p-5 ${className}`}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
         className="w-full flex items-center justify-between gap-3 text-left">
         <div className="flex items-center gap-3 min-w-0">

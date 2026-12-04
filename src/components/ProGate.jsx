@@ -2,7 +2,7 @@
 // Shared paywall screen for Pro-only features. Identical behavior to the old
 // per-page copies (POST /api/checkout → Stripe redirect), single styled version.
 import { useState } from 'react'
-import { Sparkle, Zap, Check } from 'lucide-react'
+import { Zap, Check } from 'lucide-react'
 import { startProCheckout, PRO_PRICE_LABEL } from '../lib/checkout'
 
 const PRO_PERKS = [
@@ -26,10 +26,7 @@ export default function ProGate({ feature, Icon, description, userId }) {
         <div className="icon-chip mx-auto mb-4" style={{ width: 64, height: 64, borderRadius: 20 }}>
           <Icon size={30} />
         </div>
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold mb-3"
-          style={{ background: 'var(--positive-bg)', color: 'var(--positive)', border: '1px solid var(--positive)' }}>
-          <Sparkle size={12} /> Pro Feature
-        </div>
+        <div className="mb-3"><span className="pro-pill">PRO</span></div>
         <h2 className="text-2xl font-black text-primary mb-2">{feature}</h2>
         <p className="text-muted text-sm mb-5">{description}</p>
 

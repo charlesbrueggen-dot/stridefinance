@@ -59,7 +59,8 @@ export function underBudgetStreak({ budgets = [], spendRows = [], today }) {
 }
 
 // Returns every milestone the user has earned right now, most important first:
-// [{ key, title, message, emoji, priority, group? }]
+// [{ key, title, message, icon, priority, group? }]
+// `icon` is a name the toast maps to a lucide icon: trophy | target | party | import | budget | goal
 // `group` ties a goal's 25/50/75/100% steps together so only the highest new
 // one is celebrated (the lower ones are marked as seen at the same time).
 export function computeEarnedMilestones({ goals = [], budgets = [], spendRows = [], hasImported = false, today }) {
@@ -75,9 +76,9 @@ export function computeEarnedMilestones({ goals = [], budgets = [], spendRows = 
         key: `goal_${g.id}_${step}`,
         group: `goal_${g.id}`,
         step,
-        emoji: step === 100 ? '🏆' : '🎯',
-        title: step === 100 ? `You reached your "${g.title}" goal!` : `${step}% of the way to "${g.title}"`,
-        message: step === 100 ? 'Every dollar is there. Time to celebrate (responsibly).' : 'Nice progress. Keep it going.',
+        icon: step === 100 ? 'trophy' : 'target',
+        title: step === 100 ? `You reached your "${g.title}" goal` : `${step}% of the way to "${g.title}"`,
+        message: step === 100 ? 'Every dollar is there.' : 'Nice progress. Keep it going.',
         priority: step === 100 ? 100 : 40 + step / 5,
       })
     }
@@ -86,15 +87,15 @@ export function computeEarnedMilestones({ goals = [], budgets = [], spendRows = 
   const streak = underBudgetStreak({ budgets, spendRows, today })
   if (streak) {
     out.push({
-      key: 'under_budget_3_weeks', emoji: '🎉', priority: 80,
+      key: 'under_budget_3_weeks', icon: 'party', priority: 80,
       title: `Under budget ${streak.weeks} weeks in a row`,
-      message: 'Your budgeted categories stayed on track every week. That takes real discipline.',
+      message: 'Every budgeted category stayed on track each week.',
     })
   }
 
-  if (hasImported) out.push({ key: 'first_import', emoji: '📥', priority: 30, title: 'First import done', message: 'Your transactions are in. Stride can start spotting patterns for you.' })
-  if (budgets.length > 0) out.push({ key: 'first_budget', emoji: '🧭', priority: 31, title: 'You created your first budget', message: "You've given every dollar a job. We'll help you stick to it." })
-  if (goals.length > 0) out.push({ key: 'first_goal', emoji: '🌱', priority: 32, title: 'You set your first goal', message: 'Goals you write down are goals you reach. Add to it anytime.' })
+  if (hasImported) out.push({ key: 'first_import', icon: 'import', priority: 30, title: 'First import done', message: 'Your transactions are in. We can start spotting patterns now.' })
+  if (budgets.length > 0) out.push({ key: 'first_budget', icon: 'budget', priority: 31, title: 'You created your first budget', message: "We'll let you know how you're tracking against it." })
+  if (goals.length > 0) out.push({ key: 'first_goal', icon: 'goal', priority: 32, title: 'You set your first goal', message: 'Add to it whenever you like.' })
 
   return out.sort((a, b) => b.priority - a.priority)
 }

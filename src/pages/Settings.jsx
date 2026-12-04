@@ -5,7 +5,7 @@
 import { useState, useEffect } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
-  Moon, Sun, LogOut, Sparkle, Zap, Download, Trash2, AlertTriangle, X,
+  Moon, Sun, LogOut, Zap, Download, Trash2, AlertTriangle, X,
   User, Palette, Database, ShieldCheck, FlaskConical, Users, Copy, Check, LogOut as LeaveIcon, Bell, Mail,
 } from 'lucide-react'
 import { supabase, authHeader } from '../lib/supabase'
@@ -440,7 +440,7 @@ export default function Settings() {
           {proLoading ? null : isPro ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
               style={{ background: 'var(--positive-bg)', color: 'var(--positive)', border: '1px solid var(--positive)' }}>
-              <Sparkle size={12} /> Active
+              Active
             </span>
           ) : (
             <div className="flex flex-col items-end gap-2">

@@ -60,7 +60,7 @@ describe('computeEarnedMilestones + nextCelebration', () => {
 
   it('celebrates reaching 100% above everything else', () => {
     const earned = computeEarnedMilestones({ goals: [goal(100)], hasImported: true, budgets: [{ monthly_limit: 10 }], today: TODAY })
-    expect(nextCelebration(earned, []).show.title).toBe('You reached your "Vacation" goal!')
+    expect(nextCelebration(earned, []).show.title).toBe('You reached your "Vacation" goal')
   })
 
   it('never repeats a milestone already shown', () => {

@@ -154,7 +154,7 @@ export default function Loans() {
 
       {paidOff.length > 0 && tab !== 'people' && tab !== 'plan' && (
         <div className="mt-6">
-          <p className="text-xs font-extrabold text-muted uppercase tracking-widest mb-2">Paid off 🎉</p>
+          <p className="text-xs font-extrabold text-muted uppercase tracking-widest mb-2">Paid off</p>
           <div className="card p-3">
             {paidOff.map(d => <DebtRow key={d.id} d={d} onOpen={setDetailId} />)}
           </div>
@@ -206,7 +206,7 @@ function Overview({ open, cards, students, others, paidOff, totalDebt, totalMin,
       <div className="space-y-4">
       {lockedCard}
       <div className="card p-6">
-        <EmptyState Icon={HandCoins} title={paidOff.length ? 'You have no open debts 🎉' : 'Add your debts to get a plan'}
+        <EmptyState Icon={HandCoins} title={paidOff.length ? 'You have no open debts' : 'Add your debts to get a plan'}
           sub={`${locked ? 'Credit cards, personal loans, medical bills' : 'Credit cards, student loans, car loans'} — add them once and Stride shows what each one really costs and the fastest way out.`}>
           {/* Equal-width buttons: stacked on phones, one row of three on wider screens; import link underneath */}
           <div className="flex flex-col items-center w-full">

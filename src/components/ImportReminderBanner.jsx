@@ -31,7 +31,7 @@ export default function ImportReminderBanner({ userId, onImportNow, className = 
   const importNow = () => (onImportNow ? onImportNow() : navigate('/accounts?tab=import'))
 
   return (
-    <div role="status" className={`card p-4 flex items-start gap-3 ${className}`} style={{ borderLeft: '3px solid var(--warning)' }}>
+    <div role="status" className={`card p-4 flex items-start gap-3 ${className}`}>
       <div className="icon-chip flex-shrink-0" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}>
         <Clock size={18} />
       </div>

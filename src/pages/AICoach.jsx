@@ -25,7 +25,7 @@ const LOW_ALLOWANCE = 10 // show the "messages left" counter from this many down
 
 // The coach's system prompt is built on the server: see buildCoachSystemPrompt in src/lib/aiCoach.js.
 
-const WELCOME = "Hey! I'm your Stride Coach 👋 I've pulled up your financial data and I'm ready to help. Ask me anything — analyzing your spending, planning for a goal, paying down debt, or figuring out how to save more. What's on your mind?"
+const WELCOME = "Ask me anything about your spending, goals, or debt. I can see your accounts and transactions."
 
 const STARTERS = [
   "How's my savings rate looking?",
@@ -268,7 +268,7 @@ export default function AICoach() {
       await supabase.from('coach_conversations').update({ updated_at: now }).eq('id', convId).eq('user_id', user.id)
       setConversations(cs => [{ ...cs.find(c => c.id === convId), updated_at: now }, ...cs.filter(c => c.id !== convId)].filter(c => c.id))
     } catch (err) {
-      setMessages(prev => [...prev, { role: 'assistant', content: `⚠️ ${err.message}`, error: true }])
+      setMessages(prev => [...prev, { role: 'assistant', content: err.message, error: true }])
     } finally {
       setSending(false)
       setTimeout(() => inputRef.current?.focus(), 100)
@@ -429,7 +429,7 @@ export default function AICoach() {
           {messages.map((msg, i) => (
             <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[85%] px-4 py-3 text-sm leading-relaxed ${msg.role === 'user' ? 'bubble-user' : 'bubble-coach'}`}>
-                {msg.role === 'user' ? <span style={{ whiteSpace: 'pre-wrap' }}>{msg.content}</span> : <RichText text={msg.friendly ? `🌱 ${msg.content}` : msg.content} />}
+                {msg.role === 'user' ? <span style={{ whiteSpace: 'pre-wrap' }}>{msg.content}</span> : <RichText text={msg.content} />}
               </div>
             </div>
           ))}
@@ -438,7 +438,7 @@ export default function AICoach() {
             <div className="flex justify-start">
               <div className="px-5 py-3 bubble-coach">
                 <span className="flex gap-1 items-center">
-                  {[0, 150, 300].map(d => <span key={d} className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ background: 'var(--text-muted)', animationDelay: `${d}ms` }} />)}
+                  {[0, 150, 300].map(d => <span key={d} className="w-1.5 h-1.5 rounded-full typing-dot" style={{ background: 'var(--text-muted)', animationDelay: `${d}ms` }} />)}
                 </span>
               </div>
             </div>

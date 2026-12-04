@@ -7,7 +7,7 @@
 // `vercel dev`), the same real-number sentence is shown from local data.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Sparkle, Lock, Download } from 'lucide-react'
+import { Lock, Download } from 'lucide-react'
 import { authHeader } from '../lib/supabase'
 import { buildFreeInsightFacts } from '../lib/freeInsight'
 import { useUpgrade } from './UpgradeModal'
@@ -62,7 +62,6 @@ export default function FreeInsightCard({ userId, rows }) {
   if (!facts) {
     return (
       <div className="card p-5 mb-6 flex items-center gap-4 flex-wrap">
-        <div className="icon-chip flex-shrink-0"><Sparkle size={18} /></div>
         <div className="flex-1 min-w-[200px]">
           <p className="font-black text-primary text-sm">Get a free AI insight</p>
           <p className="text-xs text-muted mt-0.5">Import your transactions and Stride will find one thing worth knowing about your spending.</p>
@@ -75,10 +74,7 @@ export default function FreeInsightCard({ userId, rows }) {
   return (
     <div className="card p-5 mb-6">
       <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2">
-          <div className="icon-chip" style={{ width: 32, height: 32 }}><Sparkle size={16} /></div>
-          <p className="font-black text-primary">Your free insight</p>
-        </div>
+        <p className="font-black text-primary">Your free insight</p>
         <span className="text-xs text-muted">Refreshes monthly</span>
       </div>
 
