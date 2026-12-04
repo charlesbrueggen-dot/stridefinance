@@ -180,6 +180,9 @@ async function handleCron(req, res) {
 export default async function handler(req, res) {
   try {
     if (req.query?.action === 'unsubscribe') return await handleUnsubscribe(req, res)
+    // Lets Settings show the email controls only once email is set up.
+    // Says yes/no only; never reveals which settings exist or their values.
+    if (req.query?.action === 'status') return res.json({ ready: missingEnv().length === 0 })
     if (req.method === 'POST' && req.body?.action === 'test') return await handleTest(req, res)
     if (req.method === 'GET') return await handleCron(req, res)
     return res.status(405).end()

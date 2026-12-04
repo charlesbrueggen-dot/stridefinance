@@ -118,6 +118,13 @@ describe('api/weekly-recap', () => {
     expect(tooSoon.status).toBe(429)
   })
 
+  it('reports whether email is set up, without sending anything', async () => {
+    expect((await call({ method: 'GET', query: { action: 'status' } })).body).toEqual({ ready: true })
+    delete process.env.CRON_SECRET
+    expect((await call({ method: 'GET', query: { action: 'status' } })).body).toEqual({ ready: false })
+    expect(sent).toHaveLength(0)
+  })
+
   it('explains clearly when email is not set up yet', async () => {
     delete process.env.RESEND_API_KEY
     const r = await call({ method: 'POST', body: { userId: 'c', action: 'test' }, headers: { authorization: 'Bearer token-c' } })

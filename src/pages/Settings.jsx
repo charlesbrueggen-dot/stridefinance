@@ -207,6 +207,17 @@ export default function Settings() {
   // Phase 8: weekly recap email on/off + "send me a test" (to your own email only).
   const weeklyOn = billAlerts?.prefs?.weekly_email_enabled !== false
   const [testEmail, setTestEmail] = useState({ sending: false, message: '', ok: false })
+  // Hidden until email is set up on the server (RESEND_API_KEY etc. in Vercel);
+  // then they appear on their own, with no code change needed.
+  const [emailReady, setEmailReady] = useState(false)
+  useEffect(() => {
+    let alive = true
+    fetch('/api/weekly-recap?action=status')
+      .then(r => (r.ok ? r.json() : { ready: false }))
+      .then(b => { if (alive) setEmailReady(b?.ready === true) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
   const handleTestEmail = async () => {
     setTestEmail({ sending: true, message: '', ok: false })
     try {
@@ -295,6 +306,7 @@ export default function Settings() {
               : 'Off: no bell and no upcoming-bills card'}>
             <OnOffToggle label="Bill & subscription alerts" value={billAlerts.enabled} onChange={billAlerts.setEnabled} />
           </SettingsRow>
+          {emailReady && <>
           <SettingsRow label="Weekly recap email"
             sub={weeklyOn
               ? 'On: a short recap of your week every Sunday morning (US Central)'
@@ -312,6 +324,7 @@ export default function Settings() {
               </p>
             )}
           </div>
+          </>}
         </SettingsSection>
       )}
 
