@@ -2,9 +2,11 @@
 // Phase 7: Home card listing bills & subscriptions predicted for the next
 // 30 days. Free and Pro. Hidden when alerts are turned off in Settings or
 // when nothing recurring has been found yet.
+// Phase 8: each row has a "Cancel?" button (see CancelHelper.jsx).
 import { useState } from 'react'
 import { CalendarClock, ChevronDown } from 'lucide-react'
 import { useBillAlerts, ChargeRow, FreshnessNote } from './BillAlerts'
+import CancelHelper from './CancelHelper'
 import { UPCOMING_WINDOW_DAYS } from '../lib/upcomingCharges'
 import { fmtCurrency as fmt } from '../lib/format'
 
@@ -13,14 +15,19 @@ const PREVIEW_COUNT = 5
 export default function UpcomingBillsCard({ className = 'mb-4' }) {
   const ctx = useBillAlerts()
   const [showAll, setShowAll] = useState(false)
-  if (!ctx || !ctx.enabled || ctx.loading || ctx.upcoming.length === 0) return null
+  const [cancelFor, setCancelFor] = useState(null)
 
-  const { upcoming } = ctx
+  // Kept outside the card so it stays open after the charge leaves the list.
+  const helper = cancelFor && <CancelHelper charge={cancelFor} onClose={() => setCancelFor(null)} />
+  if (!ctx || !ctx.enabled || ctx.loading || ctx.upcoming.length === 0) return helper || null
+
+  const { upcoming, intentByKey = {} } = ctx
   const total = upcoming.reduce((s, c) => s + c.amount, 0)
   const list = showAll ? upcoming : upcoming.slice(0, PREVIEW_COUNT)
   const hidden = upcoming.length - PREVIEW_COUNT
 
   return (
+    <>
     <div id="upcoming-bills" className={`card p-4 sm:p-5 ${className}`} style={{ scrollMarginTop: 72 }}>
       <div className="flex items-start justify-between gap-3 mb-1">
         <div className="flex items-center gap-3 min-w-0">
@@ -40,7 +47,11 @@ export default function UpcomingBillsCard({ className = 'mb-4' }) {
         </div>
       </div>
 
-      <div>{list.map(c => <ChargeRow key={c.key} charge={c} />)}</div>
+      <div>
+        {list.map(c => (
+          <ChargeRow key={c.key} charge={c} onCancelClick={setCancelFor} planned={!!intentByKey[c.merchantKey]} />
+        ))}
+      </div>
 
       {hidden > 0 && (
         <button onClick={() => setShowAll(s => !s)}
@@ -53,5 +64,7 @@ export default function UpcomingBillsCard({ className = 'mb-4' }) {
 
       <FreshnessNote className="mt-3" />
     </div>
+    {helper}
+    </>
   )
 }

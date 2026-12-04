@@ -2,5 +2,11 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/(.*)", "destination": "/" }
-  ]
+  ],
+  "crons": [
+    { "path": "/api/weekly-recap", "schedule": "0 14 * * 0" }
+  ],
+  "functions": {
+    "api/weekly-recap.js": { "maxDuration": 60 }
+  }
 }

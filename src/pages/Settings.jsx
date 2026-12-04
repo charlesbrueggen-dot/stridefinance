@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
   Moon, Sun, LogOut, Sparkle, Zap, Download, Trash2, AlertTriangle, X,
-  User, Palette, Database, ShieldCheck, FlaskConical, Users, Copy, Check, LogOut as LeaveIcon, Bell,
+  User, Palette, Database, ShieldCheck, FlaskConical, Users, Copy, Check, LogOut as LeaveIcon, Bell, Mail,
 } from 'lucide-react'
 import { supabase, authHeader } from '../lib/supabase'
 import { useAuth } from '../App'
@@ -51,6 +51,24 @@ function SettingsRow({ label, sub, children }) {
         {sub && <p className="text-muted text-xs mt-0.5">{sub}</p>}
       </div>
       <div className="flex-shrink-0">{children}</div>
+    </div>
+  )
+}
+
+// Small On/Off switch matching the Style (Clean/Classic) control.
+function OnOffToggle({ label, value, onChange }) {
+  return (
+    <div className="flex rounded-xl p-1" role="group" aria-label={label}
+      style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
+      {[[true, 'On'], [false, 'Off']].map(([v, text]) => (
+        <button key={text} onClick={() => onChange(v)} aria-pressed={value === v}
+          className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+          style={value === v
+            ? { background: 'var(--card-bg-solid)', color: 'var(--text-primary)', boxShadow: '0 1px 3px var(--shadow-color)' }
+            : { color: 'var(--text-muted)' }}>
+          {text}
+        </button>
+      ))}
     </div>
   )
 }
@@ -186,6 +204,26 @@ export default function Settings() {
     } catch { setUpgrading(false) }
   }
 
+  // Phase 8: weekly recap email on/off + "send me a test" (to your own email only).
+  const weeklyOn = billAlerts?.prefs?.weekly_email_enabled !== false
+  const [testEmail, setTestEmail] = useState({ sending: false, message: '', ok: false })
+  const handleTestEmail = async () => {
+    setTestEmail({ sending: true, message: '', ok: false })
+    try {
+      const res = await fetch('/api/weekly-recap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+        body: JSON.stringify({ userId: user.id, action: 'test' }),
+      })
+      const body = await res.json().catch(() => ({}))
+      setTestEmail(res.ok
+        ? { sending: false, ok: true, message: `Sent to ${body.sentTo}. It can take a minute to arrive (check spam too).` }
+        : { sending: false, ok: false, message: body.error || "Couldn't send the test email." })
+    } catch {
+      setTestEmail({ sending: false, ok: false, message: "Couldn't reach the server. Try again in a moment." })
+    }
+  }
+
   const handleSignOut = async () => {
     await supabase.auth.signOut()
     navigate('/auth')
@@ -255,19 +293,25 @@ export default function Settings() {
             sub={billAlerts.enabled
               ? 'On: the bell shows charges due in 1–3 days, and Home lists the next 30 days'
               : 'Off: no bell and no upcoming-bills card'}>
-            <div className="flex rounded-xl p-1" role="group" aria-label="Bill & subscription alerts"
-              style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
-              {[[true, 'On'], [false, 'Off']].map(([v, label]) => (
-                <button key={label} onClick={() => billAlerts.setEnabled(v)} aria-pressed={billAlerts.enabled === v}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
-                  style={billAlerts.enabled === v
-                    ? { background: 'var(--card-bg-solid)', color: 'var(--text-primary)', boxShadow: '0 1px 3px var(--shadow-color)' }
-                    : { color: 'var(--text-muted)' }}>
-                  {label}
-                </button>
-              ))}
-            </div>
+            <OnOffToggle label="Bill & subscription alerts" value={billAlerts.enabled} onChange={billAlerts.setEnabled} />
           </SettingsRow>
+          <SettingsRow label="Weekly recap email"
+            sub={weeklyOn
+              ? 'On: a short recap of your week every Sunday morning (US Central)'
+              : 'Off: no weekly emails'}>
+            <OnOffToggle label="Weekly recap email" value={weeklyOn}
+              onChange={v => billAlerts.setPreference('weekly_email_enabled', v)} />
+          </SettingsRow>
+          <div className="pt-3">
+            <button onClick={handleTestEmail} disabled={testEmail.sending} className="btn-secondary text-sm">
+              <Mail size={14} /> {testEmail.sending ? 'Sending…' : 'Send me a test recap'}
+            </button>
+            {testEmail.message && (
+              <p className="text-xs mt-2" style={{ color: testEmail.ok ? 'var(--positive)' : 'var(--negative-strong)' }}>
+                {testEmail.message}
+              </p>
+            )}
+          </div>
         </SettingsSection>
       )}
 

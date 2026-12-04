@@ -10,7 +10,7 @@
 //
 // Everything here is a PREDICTION from past charges. The UI says so, and it
 // only knows what's been imported, so free users are told Pro keeps it fresh.
-import { findRecurringCharges, addInterval, rollForward, daysUntil, localToday } from './recurring'
+import { findRecurringCharges, addInterval, rollForward, daysUntil, localToday } from './recurring.js'
 
 export const UPCOMING_WINDOW_DAYS = 30
 export const ALERT_MIN_DAYS = 1

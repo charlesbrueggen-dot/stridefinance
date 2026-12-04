@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase'
 
 export const PREFERENCE_DEFAULTS = {
   bill_alerts_enabled: true,
+  weekly_email_enabled: true,
 }
 
 const localKey = userId => `stride-preferences-${userId}`

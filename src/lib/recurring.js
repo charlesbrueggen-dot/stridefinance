@@ -91,6 +91,17 @@ function normalizeMerchant(txn) {
     .trim()
 }
 
+// The same merchant key detectRecurring() assigns (and tracked_subscriptions
+// stores), for a single transaction. Null if the row has no usable name.
+export function merchantKeyOf(txn) {
+  const text = `${txn.merchant || ''} ${txn.description || ''}`.trim()
+  if (!text) return null
+  const known = matchKnownMerchant(text)
+  const normalized = normalizeMerchant(txn)
+  if (!normalized && !known) return null
+  return (known ? `known-${known.name}` : `tagged-${normalized}`).toLowerCase().replace(/[^a-z0-9]+/g, '-')
+}
+
 function fallbackSearchUrl(name) {
   return `https://www.google.com/search?q=${encodeURIComponent(`cancel ${name} subscription`)}`
 }

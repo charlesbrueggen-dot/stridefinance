@@ -19,7 +19,8 @@ import MerchantLogo from './MerchantLogo'
 import { buildUpcomingCharges, chargeAlerts, unseenCount, whenLabel } from '../lib/upcomingCharges'
 import { localToday } from '../lib/recurring'
 import { tidyName } from '../lib/freeInsight'
-import { DATA_CHANGED } from '../lib/dataEvents'
+import { DATA_CHANGED, notifyDataChanged } from '../lib/dataEvents'
+import { computeStrideSavings } from '../lib/savings'
 import { fmtCurrency as fmt } from '../lib/format'
 
 export const BillAlertsContext = createContext(null)
@@ -43,7 +44,7 @@ export function BillAlertsProvider({ userId, children }) {
     if (!userId) return
     const [{ data: exp }, { data: subs }] = await Promise.all([
       supabase.from('expenses').select('description, amount, date, category, subcategory').eq('user_id', userId),
-      supabase.from('tracked_subscriptions').select('merchant_key, name, amount, frequency, status, next_billing_date, category, cancel_url').eq('user_id', userId),
+      supabase.from('tracked_subscriptions').select('*').eq('user_id', userId),
     ])
     setManual(exp || [])
     setTracked(subs || [])
@@ -56,10 +57,46 @@ export function BillAlertsProvider({ userId, children }) {
   }, [loadExtra])
 
   const today = localToday()
+  const spendRows = useMemo(() => [...expenseTxns, ...manual], [expenseTxns, manual])
   const upcoming = useMemo(
-    () => buildUpcomingCharges({ rows: [...expenseTxns, ...manual], tracked, today }),
-    [expenseTxns, manual, tracked, today]
+    () => buildUpcomingCharges({ rows: spendRows, tracked, today }),
+    [spendRows, tracked, today]
   )
+  // Phase 8: honest "Stride helped you save" total (see src/lib/savings.js).
+  const savings = useMemo(() => computeStrideSavings({ tracked, rows: spendRows, today }), [tracked, spendRows, today])
+  const intentByKey = useMemo(
+    () => Object.fromEntries(tracked.filter(t => t.status === 'active' && t.cancel_intent_at).map(t => [t.merchant_key, t.cancel_intent_at])),
+    [tracked]
+  )
+
+  // Save a cancel decision for an upcoming charge. Upsert by merchant so it
+  // works for detected charges never tracked before and for tracked ones.
+  const saveCancelState = useCallback(async (charge, fields) => {
+    const { error } = await supabase.from('tracked_subscriptions').upsert({
+      user_id: userId,
+      merchant_key: charge.merchantKey,
+      name: charge.name,
+      amount: charge.amount,
+      frequency: charge.frequency || 'monthly',
+      category: charge.category || 'Other',
+      ...(charge.cancelUrl ? { cancel_url: charge.cancelUrl } : {}),
+      ...(charge.date ? { next_billing_date: charge.date } : {}),
+      ...fields,
+    }, { onConflict: 'user_id,merchant_key' })
+    if (error) return error.message
+    await loadExtra()
+    notifyDataChanged()
+    return null
+  }, [userId, loadExtra])
+
+  const markCancelled = useCallback(charge => saveCancelState(charge,
+    { status: 'cancelled', cancelled_at: new Date().toISOString(), cancel_intent_at: null }), [saveCancelState])
+  const markWantToCancel = useCallback(charge => saveCancelState(charge,
+    { status: 'active', cancel_intent_at: new Date().toISOString() }), [saveCancelState])
+  const clearIntent = useCallback(charge => saveCancelState(charge,
+    { status: 'active', cancel_intent_at: null }), [saveCancelState])
+  const undoCancel = useCallback(charge => saveCancelState(charge,
+    { status: 'active', cancelled_at: null }), [saveCancelState])
   const alerts = useMemo(() => chargeAlerts(upcoming), [upcoming])
   const enabled = prefs.bill_alerts_enabled !== false
 
@@ -76,13 +113,18 @@ export function BillAlertsProvider({ userId, children }) {
     loading: txLoading || extraLoading,
     enabled,
     setEnabled: on => setPreference('bill_alerts_enabled', on),
+    prefs, setPreference,
     markAlertsSeen,
+    savings, intentByKey,
+    markCancelled, markWantToCancel, clearIntent, undoCancel,
   }
   return <BillAlertsContext.Provider value={value}>{children}</BillAlertsContext.Provider>
 }
 
 // One charge in a list: logo, name, when, amount.
-export function ChargeRow({ charge, compact = false }) {
+// Optional `onCancelClick` adds a small "Cancel?" button (Phase 8);
+// `planned` marks a charge the user said they want to cancel.
+export function ChargeRow({ charge, compact = false, onCancelClick, planned = false }) {
   const Fallback = charge.kind === 'subscription' ? Repeat : Receipt
   return (
     <div className="flex items-center gap-3 py-2.5" style={{ borderBottom: '1px solid var(--card-border)' }}>
@@ -93,8 +135,21 @@ export function ChargeRow({ charge, compact = false }) {
           {whenLabel(charge.daysAway)} · {new Date(charge.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
           {charge.frequency && ` · ${charge.frequency}`}
         </p>
+        {planned && (
+          <span className="inline-block mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full"
+            style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}>Planning to cancel</span>
+        )}
       </div>
-      <p className="font-bold text-sm text-primary flex-shrink-0">{fmt(charge.amount)}</p>
+      <div className="flex-shrink-0 text-right">
+        <p className="font-bold text-sm text-primary">{fmt(charge.amount)}</p>
+        {onCancelClick && (
+          <button type="button" onClick={() => onCancelClick(charge)}
+            className="text-xs font-semibold text-muted hover:text-primary underline underline-offset-2 mt-0.5 py-1"
+            aria-label={`Cancel ${tidyName(charge.name)}?`}>
+            {planned ? 'Did you cancel?' : 'Cancel?'}
+          </button>
+        )}
+      </div>
     </div>
   )
 }
