@@ -7,6 +7,7 @@ import { TransactionProvider } from './hooks/useTransactions'
 import { UpgradeProvider } from './components/UpgradeModal'
 import MilestoneCelebrator from './components/MilestoneCelebrator'
 import { BillAlertsProvider } from './components/BillAlerts'
+import { setSentryUser } from './lib/sentry'
 
 // Route-level code-splitting: each page ships as its own chunk, loaded on first visit
 // instead of all bundling into one ~1.4MB file every visitor downloads up front.
@@ -120,6 +121,8 @@ export default function App() {
     })
     return () => subscription.unsubscribe()
   }, [])
+
+  useEffect(() => { setSentryUser(user?.id) }, [user?.id])
 
   // Warm every page chunk once the browser is idle after first paint, so
   // switching pages later is instant instead of showing a loading flash.
