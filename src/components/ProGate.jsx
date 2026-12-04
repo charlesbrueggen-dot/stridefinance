@@ -3,7 +3,7 @@
 // per-page copies (POST /api/checkout → Stripe redirect), single styled version.
 import { useState } from 'react'
 import { Sparkle, Zap, Check } from 'lucide-react'
-import { authHeader } from '../lib/supabase'
+import { startProCheckout, PRO_PRICE_LABEL } from '../lib/checkout'
 
 const PRO_PERKS = [
   'AI Coach with your real numbers',
@@ -16,15 +16,7 @@ export default function ProGate({ feature, Icon, description, userId }) {
 
   const handleUpgrade = async () => {
     setUpgrading(true)
-    try {
-      const res = await fetch('/api/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-        body: JSON.stringify({ userId }),
-      })
-      const data = await res.json()
-      if (data.url) window.location.href = data.url
-    } catch { setUpgrading(false) }
+    if (!(await startProCheckout(userId))) setUpgrading(false)
   }
 
   return (
@@ -50,7 +42,7 @@ export default function ProGate({ feature, Icon, description, userId }) {
         </div>
 
         <button onClick={handleUpgrade} disabled={upgrading} className="btn-primary w-full justify-center py-3">
-          {upgrading ? 'Redirecting…' : <><Zap size={16} /> Upgrade to Pro — $6.99/mo</>}
+          {upgrading ? 'Redirecting…' : <><Zap size={16} /> Upgrade to Pro — {PRO_PRICE_LABEL}/mo</>}
         </button>
         <p className="text-xs text-muted mt-3">Cancel anytime.</p>
       </div>

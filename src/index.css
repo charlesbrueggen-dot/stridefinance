@@ -529,6 +529,35 @@ input[type="range"] {
 }
 .list-row:last-child { border-bottom: none; }
 
+/* ── Pro lock / badge (src/components/ProLock.jsx) ─────────────────────────
+   Pill uses the primary-button colors so it matches the accent in every
+   theme (light blue, dark green, classic glass). */
+.pro-pill {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 7px; border-radius: 999px;
+  font-size: 10px; font-weight: 800; letter-spacing: 0.06em; line-height: 1.4;
+  background: var(--btn-primary-bg); color: var(--btn-primary-text);
+  border: 1px solid var(--btn-primary-border);
+  white-space: nowrap; flex-shrink: 0;
+}
+.pro-lock { position: relative; cursor: pointer; }
+/* Muted, not faded out: desaturate + slight dim keeps text readable. */
+.pro-lock-content { filter: saturate(0.55); opacity: 0.85; transition: opacity 0.15s ease, filter 0.15s ease; }
+.pro-lock:hover .pro-lock-content, .pro-lock:focus-within .pro-lock-content { opacity: 0.95; filter: saturate(0.75); }
+.pro-lock-badge { position: absolute; top: -8px; right: 12px; z-index: 2; pointer-events: none; }
+.pro-lock[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translate(-50%, 4px);
+  background: var(--modal-bg); color: var(--text-primary);
+  border: 1px solid var(--card-border); border-radius: 8px;
+  padding: 5px 9px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  box-shadow: 0 6px 20px var(--shadow-color);
+  opacity: 0; pointer-events: none; transition: opacity 0.15s ease, transform 0.15s ease; z-index: 20;
+}
+@media (hover: hover) {
+  .pro-lock[data-tip]:hover::after { opacity: 1; transform: translate(-50%, 0); }
+}
+
 /* ── Expandable transaction row (src/components/TransactionRow.jsx) ───────── */
 .txn-row-list { border-bottom: 1px solid var(--card-border); }
 .txn-row-list:last-child { border-bottom: none; }

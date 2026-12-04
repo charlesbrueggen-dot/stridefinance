@@ -5,8 +5,10 @@ import { useAuth } from '../App'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 import {
   BarChart3, Plus, Sparkle, ArrowRight, Download, Target, TrendingUp,
-  ArrowUpRight, ArrowDownRight, Wallet, PiggyBank, Repeat, HandCoins, Bell,
+  ArrowUpRight, ArrowDownRight, Wallet, PiggyBank, Repeat, HandCoins, Bell, Landmark,
 } from 'lucide-react'
+import ProLock, { ProBadge, useProLocked } from '../components/ProLock'
+import { useUpgrade } from '../components/UpgradeModal'
 import { pieStrokeProps, PIE_COLORS_LIGHT, PIE_COLORS_DARK, renderActivePieSector, pieCellOpacity, sortByValueDesc } from '../lib/chartTheme'
 import { fmtCurrency as fmt } from '../lib/format'
 import { useDarkMode } from '../hooks/useDarkMode'
@@ -35,9 +37,21 @@ const ADD_MENU = [
   { label: 'Income',      Icon: ArrowUpRight,   path: '/income?add=1' },
   { label: 'Expense',     Icon: ArrowDownRight, path: '/expenses?add=1' },
   { label: 'Goal',        Icon: Target,         path: '/goals?add=1' },
-  { label: 'Subscription', Icon: Repeat,        path: '/subscriptions?add=1' },
-  { label: 'Investment',  Icon: TrendingUp,     path: '/investments?add=1' },
-  { label: 'Loan / Debt', Icon: HandCoins,      path: '/loans?add=1' },
+  // `pro` = the feature name shown in the upgrade popup when a free user picks it
+  { label: 'Subscription', Icon: Repeat,        path: '/subscriptions?add=1', pro: 'Subscription tracking' },
+  { label: 'Investment',  Icon: TrendingUp,     path: '/investments?add=1',   pro: 'Investment portfolio tracking' },
+  { label: 'Loan / Debt', Icon: HandCoins,      path: '/loans?add=1',         pro: 'Loans & debts' },
+]
+
+// Quick-access tiles. Bank sync and Loans & Debts were added so free users can
+// see (locked) what Pro adds; for Pro users they're just shortcuts.
+const QUICK_ACCESS = [
+  { label: 'Goals',         Icon: Target,     path: '/goals' },
+  { label: 'Import Data',   sub: 'Upload CSV files',   Icon: Download,   path: '/accounts?tab=import' },
+  { label: 'Analytics',     sub: 'Charts & reports',   Icon: BarChart3,  path: '/analytics' },
+  { label: 'Bank Sync',     sub: 'Connect your bank',  Icon: Landmark,   path: '/accounts?tab=connect', pro: 'Automatic bank sync' },
+  { label: 'Investments',   sub: 'Track holdings',     Icon: TrendingUp, path: '/investments',          pro: 'Investment portfolio tracking' },
+  { label: 'Loans & Debts', sub: 'Payoff planner',     Icon: HandCoins,  path: '/loans',                pro: 'Loans & debts' },
 ]
 
 const greeting = () => {
@@ -65,6 +79,8 @@ export default function Dashboard() {
   const { isPro } = useIsPro(user.id)
   const [addMenuOpen, setAddMenuOpen] = useState(false)
   const [openActivityKey, setOpenActivityKey] = useState(null) // which Recent Activity row is expanded
+  const proLocked = useProLocked()
+  const { openUpgrade } = useUpgrade()
   const addMenuRef = useRef(null)
   const [viewMonth, setViewMonth] = useState(monthKeyNow())
   const isCurrentMonth = viewMonth === monthKeyNow()
@@ -213,16 +229,22 @@ export default function Dashboard() {
           {addMenuOpen && (
             <div className="absolute right-0 mt-2 w-52 rounded-2xl p-2 z-50"
               style={{ background: 'var(--modal-bg)', border: '1px solid var(--card-border)', boxShadow: '0 16px 48px rgba(0,0,0,0.35)', animation: 'modal-pop 0.18s ease' }}>
-              {ADD_MENU.map(item => (
-                <button key={item.path}
-                  onClick={() => { setAddMenuOpen(false); navigate(item.path) }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-primary transition-colors hover:opacity-80 text-left"
-                  style={{ background: 'transparent' }}
-                  onMouseEnter={e => e.currentTarget.style.background = 'var(--input-bg)'}
-                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                  <item.Icon size={15} className="text-muted" /> {item.label}
-                </button>
-              ))}
+              {ADD_MENU.map(item => {
+                const locked = proLocked && item.pro
+                return (
+                  <button key={item.path}
+                    onClick={() => { setAddMenuOpen(false); locked ? openUpgrade(item.pro) : navigate(item.path) }}
+                    title={locked ? 'Upgrade to Pro to unlock' : undefined}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-primary transition-colors hover:opacity-80 text-left"
+                    style={{ background: 'transparent' }}
+                    onMouseEnter={e => e.currentTarget.style.background = 'var(--input-bg)'}
+                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
+                    <item.Icon size={15} className="text-muted" />
+                    <span className="flex-1" style={locked ? { opacity: 0.8 } : undefined}>{item.label}</span>
+                    {locked && <ProBadge />}
+                  </button>
+                )
+              })}
             </div>
           )}
         </div>
@@ -233,7 +255,8 @@ export default function Dashboard() {
       <MonthlyRecap recap={recap} storageKey={`stride-recap-hidden-${user.id}`} />
 
       {/* ── AI COACH BANNER ── */}
-      <Link to="/coach" className="no-underline block mb-5">
+      <ProLock feature="The AI Coach" className="mb-5">
+      <Link to="/coach" className={`no-underline block ${proLocked ? '' : 'mb-5'}`}>
         <div className="coach-callout rounded-2xl p-4 flex items-center justify-between cursor-pointer transition-transform hover:-translate-y-0.5">
           <div className="flex items-center gap-3">
             <div className="coach-chip w-10 h-10 rounded-full flex items-center justify-center text-lg font-black flex-shrink-0">
@@ -247,10 +270,12 @@ export default function Dashboard() {
           <ArrowRight size={18} className="coach-title" />
         </div>
       </Link>
+      </ProLock>
 
       {/* ── SUBSCRIPTION ALERTS ── */}
       {(renewingSoonSubs.length > 0 || priceIncreasedSubs.length > 0) && (
-        <Link to="/subscriptions" className="no-underline block mb-4">
+        <ProLock feature="Subscription tracking" className="mb-4">
+        <Link to="/subscriptions" className={`no-underline block ${proLocked ? '' : 'mb-4'}`}>
           <div className="card p-4 flex items-center justify-between cursor-pointer transition-transform hover:-translate-y-0.5"
             style={{ borderLeft: '3px solid var(--warning)' }}>
             <div className="flex items-center gap-3 min-w-0">
@@ -269,6 +294,7 @@ export default function Dashboard() {
             <ArrowRight size={16} className="text-muted flex-shrink-0" />
           </div>
         </Link>
+        </ProLock>
       )}
 
       {/* ── GET SET UP CHECKLIST ── */}
@@ -506,19 +532,21 @@ export default function Dashboard() {
 
       {/* ── QUICK ACCESS ── */}
       <SectionTitle>Quick access</SectionTitle>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        {[
-          { label: 'Goals', sub: `${goals.length} in progress`, Icon: Target, path: '/goals' },
-          { label: 'Investments', sub: 'Track holdings', Icon: TrendingUp, path: '/investments' },
-          { label: 'Import Data', sub: 'Upload CSV files', Icon: Download, path: '/accounts' },
-          { label: 'Analytics', sub: 'Charts & reports', Icon: BarChart3, path: '/analytics' },
-        ].map(a => (
-          <div key={a.label} className="card card-tap p-4" onClick={() => navigate(a.path)}>
-            <div className="icon-chip mb-3" style={{ width: 36, height: 36 }}><a.Icon size={17} /></div>
-            <p className="font-black text-primary text-sm">{a.label}</p>
-            <p className="text-muted text-xs mt-0.5">{a.sub}</p>
-          </div>
-        ))}
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
+        {QUICK_ACCESS.map(a => {
+          const tile = (
+            <div className="card card-tap p-4 h-full" role="link" tabIndex={0}
+              onClick={() => navigate(a.path)}
+              onKeyDown={e => { if (e.key === 'Enter') navigate(a.path) }}>
+              <div className="icon-chip mb-3" style={{ width: 36, height: 36 }}><a.Icon size={17} /></div>
+              <p className="font-black text-primary text-sm">{a.label}</p>
+              <p className="text-muted text-xs mt-0.5">{a.label === 'Goals' ? `${goals.length} in progress` : a.sub}</p>
+            </div>
+          )
+          return a.pro
+            ? <ProLock key={a.label} feature={a.pro} className="h-full">{tile}</ProLock>
+            : <div key={a.label}>{tile}</div>
+        })}
       </div>
 
     </div>

@@ -4,6 +4,7 @@ import { supabase } from './lib/supabase'
 import Layout from './components/Layout'
 import Auth from './pages/Auth'
 import { TransactionProvider } from './hooks/useTransactions'
+import { UpgradeProvider } from './components/UpgradeModal'
 
 // Route-level code-splitting: each page ships as its own chunk, loaded on first visit
 // instead of all bundling into one ~1.4MB file every visitor downloads up front.
@@ -150,7 +151,9 @@ export default function App() {
             <Route path="/" element={
               <ProtectedRoute>
                 <TransactionProvider userId={user?.id}>
-                  <Layout dark={dark} setDark={setDark} look={look} setLook={setLook} />
+                  <UpgradeProvider userId={user?.id}>
+                    <Layout dark={dark} setDark={setDark} look={look} setLook={setLook} />
+                  </UpgradeProvider>
                 </TransactionProvider>
               </ProtectedRoute>
             }>

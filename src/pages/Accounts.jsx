@@ -2,6 +2,7 @@
 // Full Plaid integration — connects real banks, auto-syncs transactions
 // Manual accounts still supported alongside Plaid-connected ones
 import { useState, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Landmark, PiggyBank, CreditCard, TrendingUp, Banknote,
   ArrowUpRight, ArrowDownRight, ArrowLeftRight, Sparkle, Zap, Link2,
@@ -168,7 +169,12 @@ export default function Accounts() {
   const [search,      setSearch]      = useState('')
   const [dateRange,   setDateRange]   = useState('all')
   const [openTxnId,   setOpenTxnId]   = useState(null) // which transaction row is expanded
-  const [tab,         setTab]         = useState('accounts') // 'accounts' | 'connect' | 'import'
+  // Deep links like /accounts?tab=import (Dashboard quick access) open a tab directly.
+  const [searchParams] = useSearchParams()
+  const [tab,         setTab]         = useState(() => {
+    const t = searchParams.get('tab')
+    return ['accounts', 'connect', 'import', 'rules'].includes(t) ? t : 'accounts'
+  }) // 'accounts' | 'connect' | 'import' | 'rules'
 
   const { isPro, proLoading } = useIsPro(user.id)
   const dark = useDarkMode()
