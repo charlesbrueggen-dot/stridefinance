@@ -6,6 +6,7 @@ import Auth from './pages/Auth'
 import { TransactionProvider } from './hooks/useTransactions'
 import { UpgradeProvider } from './components/UpgradeModal'
 import MilestoneCelebrator from './components/MilestoneCelebrator'
+import { BillAlertsProvider } from './components/BillAlerts'
 
 // Route-level code-splitting: each page ships as its own chunk, loaded on first visit
 // instead of all bundling into one ~1.4MB file every visitor downloads up front.
@@ -153,8 +154,10 @@ export default function App() {
               <ProtectedRoute>
                 <TransactionProvider userId={user?.id}>
                   <UpgradeProvider userId={user?.id}>
+                    <BillAlertsProvider userId={user?.id}>
                     <Layout dark={dark} setDark={setDark} look={look} setLook={setLook} />
                     {user && <MilestoneCelebrator userId={user.id} />}
+                    </BillAlertsProvider>
                   </UpgradeProvider>
                 </TransactionProvider>
               </ProtectedRoute>

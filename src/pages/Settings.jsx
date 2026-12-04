@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
   Moon, Sun, LogOut, Sparkle, Zap, Download, Trash2, AlertTriangle, X,
-  User, Palette, Database, ShieldCheck, FlaskConical, Users, Copy, Check, LogOut as LeaveIcon,
+  User, Palette, Database, ShieldCheck, FlaskConical, Users, Copy, Check, LogOut as LeaveIcon, Bell,
 } from 'lucide-react'
 import { supabase, authHeader } from '../lib/supabase'
 import { useAuth } from '../App'
@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '../components/ui'
 import { FORCE_FREE_KEY, FORCE_PRO_KEY } from '../hooks/useIsPro'
 import { useHousehold } from '../hooks/useHousehold'
+import { useBillAlerts } from '../components/BillAlerts'
 
 // Every table that holds the user's actual financial records — cleared by "Clear All Data".
 // Deliberately excludes `subscriptions` (Stripe/Pro billing status) and `plaid_items`
@@ -58,6 +59,7 @@ export default function Settings() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const { dark, setDark, look, setLook } = useOutletContext()
+  const billAlerts = useBillAlerts()
 
   const [realIsPro, setRealIsPro] = useState(false)
   const [proLoading, setProLoading] = useState(true)
@@ -246,6 +248,28 @@ export default function Settings() {
           </div>
         </SettingsRow>
       </SettingsSection>
+
+      {billAlerts && (
+        <SettingsSection Icon={Bell} title="Notifications">
+          <SettingsRow label="Bill & subscription alerts"
+            sub={billAlerts.enabled
+              ? 'On: the bell shows charges due in 1–3 days, and Home lists the next 30 days'
+              : 'Off: no bell and no upcoming-bills card'}>
+            <div className="flex rounded-xl p-1" role="group" aria-label="Bill & subscription alerts"
+              style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
+              {[[true, 'On'], [false, 'Off']].map(([v, label]) => (
+                <button key={label} onClick={() => billAlerts.setEnabled(v)} aria-pressed={billAlerts.enabled === v}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+                  style={billAlerts.enabled === v
+                    ? { background: 'var(--card-bg-solid)', color: 'var(--text-primary)', boxShadow: '0 1px 3px var(--shadow-color)' }
+                    : { color: 'var(--text-muted)' }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </SettingsRow>
+        </SettingsSection>
+      )}
 
       <SettingsSection Icon={User} title="Account">
         <SettingsRow label="Signed in as" sub={user?.email}>

@@ -10,6 +10,7 @@ import { useTransactions } from '../hooks/useTransactions'
 import { netWorthHistory } from '../lib/netWorthHistory'
 import { fmtCompact } from '../lib/format'
 import Sparkline from './Sparkline'
+import { BillBell } from './BillAlerts'
 
 // Grouped navigation — every route keeps working, they're just organized by intent.
 const NAV_SECTIONS = [
@@ -112,10 +113,13 @@ export default function Layout({ dark, setDark, look, setLook }) {
         className="hidden lg:flex flex-col fixed inset-y-0 left-0 w-64 z-40 nav-bg"
         style={{ borderRight: '1px solid var(--card-border)' }}
       >
+        <div className="flex items-center justify-between pr-4">
         <Link to="/" className="flex items-center gap-2.5 no-underline px-5 pt-5 pb-4">
           <Logo dark={dark} size={40} />
           <span className="font-black text-xl text-primary tracking-tight">Stride</span>
         </Link>
+          <div className="pt-1"><BillBell placement="desktop" /></div>
+        </div>
 
         <div className="px-3">
           <SidebarNetWorth />
@@ -174,6 +178,7 @@ export default function Layout({ dark, setDark, look, setLook }) {
             <span className="font-black text-lg text-primary tracking-tight">Stride</span>
           </Link>
           <div className="flex items-center gap-2">
+            <BillBell placement="mobile" />
             <button onClick={() => setDark(!dark)}
               className="w-9 h-9 rounded-full flex items-center justify-center text-primary"
               style={{ background: 'var(--nav-soft)' }}>

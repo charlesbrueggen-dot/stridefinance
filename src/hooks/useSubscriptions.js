@@ -14,6 +14,7 @@ import {
   Clapperboard, Music, Cloud, Gamepad2, Leaf, Newspaper, ShoppingBag, Lock, Repeat,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { notifyDataChanged } from '../lib/dataEvents'
 import {
   CATEGORIES, getCancelUrl, computeNextBillingDate, rollForward, daysUntil,
   detectRecurring, monthlyEquivalent, findRecurringCharges,
@@ -87,7 +88,7 @@ export function useSubscriptions(userId) {
       cancelled_at:      status === 'cancelled' ? new Date().toISOString() : null,
     }
     await supabase.from('tracked_subscriptions').upsert(payload, { onConflict: 'user_id,merchant_key' })
-    await load()
+    await load(); notifyDataChanged()
   }
 
   // For a merchant we've never tracked before: track it and mark cancelled in one step.
@@ -98,7 +99,7 @@ export function useSubscriptions(userId) {
       .from('tracked_subscriptions')
       .update({ status: 'cancelled', cancelled_at: new Date().toISOString() })
       .eq('id', id).eq('user_id', userId)
-    await load()
+    await load(); notifyDataChanged()
   }
 
   const reactivate = async (id) => {
@@ -106,7 +107,7 @@ export function useSubscriptions(userId) {
       .from('tracked_subscriptions')
       .update({ status: 'active', cancelled_at: null })
       .eq('id', id).eq('user_id', userId)
-    await load()
+    await load(); notifyDataChanged()
   }
 
   // Manually add a subscription that hasn't shown up in transactions (yet).
@@ -125,7 +126,7 @@ export function useSubscriptions(userId) {
       status:            'active',
     }
     await supabase.from('tracked_subscriptions').upsert(payload, { onConflict: 'user_id,merchant_key' })
-    await load()
+    await load(); notifyDataChanged()
   }
 
   const updateSub = async (id, form) => {
@@ -137,7 +138,7 @@ export function useSubscriptions(userId) {
       next_billing_date: form.next_billing_date || null,
       cancel_url:        form.cancel_url?.trim() || null,
     }).eq('id', id).eq('user_id', userId)
-    await load()
+    await load(); notifyDataChanged()
   }
 
   return {

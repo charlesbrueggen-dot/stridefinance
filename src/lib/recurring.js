@@ -105,7 +105,7 @@ export function getCancelUrl(name) {
   return matchKnownMerchant(name)?.url || fallbackSearchUrl(name)
 }
 
-function addInterval(dateStr, frequency) {
+export function addInterval(dateStr, frequency) {
   const d = new Date(dateStr + 'T12:00:00')
   if (frequency === 'weekly') d.setDate(d.getDate() + 7)
   else if (frequency === 'yearly') d.setFullYear(d.getFullYear() + 1)

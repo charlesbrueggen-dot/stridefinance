@@ -10,6 +10,7 @@ import {
 import ProLock, { ProBadge, useProLocked } from '../components/ProLock'
 import { useUpgrade } from '../components/UpgradeModal'
 import FreeInsightCard from '../components/FreeInsightCard'
+import UpcomingBillsCard from '../components/UpcomingBillsCard'
 import ImportReminderBanner from '../components/ImportReminderBanner'
 import { pieStrokeProps, PIE_COLORS_LIGHT, PIE_COLORS_DARK, renderActivePieSector, pieCellOpacity, sortByValueDesc } from '../lib/chartTheme'
 import { fmtCurrency as fmt } from '../lib/format'
@@ -306,6 +307,9 @@ export default function Dashboard() {
         </Link>
         </ProLock>
       )}
+
+      {/* ── UPCOMING BILLS & SUBSCRIPTIONS (next 30 days, free + Pro) ── */}
+      <UpcomingBillsCard />
 
       {/* ── GET SET UP CHECKLIST ── */}
       <SetupChecklist
