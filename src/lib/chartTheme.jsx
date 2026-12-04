@@ -2,13 +2,14 @@ import { Sector } from 'recharts'
 
 // Shared pie chart palette/styling used across Income, Analytics, Investments & Dashboard.
 
-// Categorical palette: clearly different hues so neighbouring slices never look
-// alike (the old all-blue / all-green shades made e.g. "ETF" vs "Stock" impossible
-// to tell apart). Starts with the app's main blue. Both lists were checked with a
-// color-blindness validator (adjacent slices stay distinct for protan/deutan/tritan).
-// Dark-mode steps are tuned against the dark card (#0e1012).
-export const PIE_COLORS_LIGHT = ['#1f6fb2','#e0912f','#13a07a','#8b5cf6','#d9576b','#0ea5c6','#a3a73a','#c2410c']
-export const PIE_COLORS_DARK  = ['#3b82f6','#d97706','#10b981','#8b5cf6','#e05565','#0891b2','#84a30d','#db2777']
+// Categorical palette: neighbouring slices alternate light/dark as well as hue,
+// so they stay apart for color-blind users too (the old all-blue shades made
+// e.g. "ETF" vs "Stock" impossible to tell apart). Dark steps are tuned against
+// the dark card (#13161b).
+// Restrained palette led by the brand blue: muted, distinct tones, and no pure
+// green/red (those mean money up/down everywhere else in the app).
+export const PIE_COLORS_LIGHT = ['#1f6fb2','#8db8de','#2f3f52','#c4a46f','#5e9488','#a9b4c0','#8b7aa8','#d8c3a0']
+export const PIE_COLORS_DARK  = ['#5aa3e0','#2c5f8f','#b3d0ea','#c9ad7c','#6fa79b','#78838f','#9d8bba','#4b5866']
 
 export const pieColors = dark => (dark ? PIE_COLORS_DARK : PIE_COLORS_LIGHT)
 

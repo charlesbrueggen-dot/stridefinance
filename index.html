@@ -7,7 +7,8 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <!-- Plus Jakarta Sans is the Clean look's typeface; Inter is kept for the Classic look. -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
     <!-- Home-screen icons need an opaque background — favicon.png is transparent, which iOS/Android
          render as a plain letter/blank tile instead of the logo, so these use solid-background variants. -->
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -25,7 +26,7 @@
         if (classic) document.documentElement.classList.add('classic');
         if (localStorage.getItem('stride-dark') === 'true') {
           document.documentElement.classList.add('dark');
-          if (meta) meta.setAttribute('content', '#000000');
+          if (meta) meta.setAttribute('content', classic ? '#000000' : '#0b0d10');
         } else if (!classic && meta) {
           meta.setAttribute('content', '#f5f7fa');
         }

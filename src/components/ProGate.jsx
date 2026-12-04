@@ -33,7 +33,7 @@ export default function ProGate({ feature, Icon, description, userId }) {
         <div className="text-left rounded-2xl p-4 mb-6" style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
           {PRO_PERKS.map(perk => (
             <div key={perk} className="flex items-center gap-2 py-1.5">
-              <Check size={14} style={{ color: 'var(--positive)' }} className="flex-shrink-0" />
+              <Check size={16} style={{ color: 'var(--accent-text)' }} className="flex-shrink-0" />
               <span className="text-sm text-primary">{perk}</span>
             </div>
           ))}

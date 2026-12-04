@@ -394,11 +394,8 @@ export default function AICoach() {
               <img src={dark ? '/logo-dark.png' : '/logo.png'} alt="" className="w-7 h-7 object-contain" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-lg font-black text-primary tracking-tight truncate">{activeTitle || 'Stride Coach'}</h1>
-              <div className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ background: 'var(--positive)' }} />
-                <p className="text-muted text-xs">Your AI finance coach · chats are saved</p>
-              </div>
+              <h1 className="text-lg font-black text-primary tracking-tight truncate">{activeTitle || 'Coach'}</h1>
+              <p className="text-muted text-xs">Your chats are saved</p>
             </div>
           </div>
           {activeId && (

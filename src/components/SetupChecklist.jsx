@@ -16,13 +16,13 @@ function Ring({ done, total, size = 44 }) {
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--card-border)" strokeWidth="4" />
       <circle
         cx={size / 2} cy={size / 2} r={r} fill="none"
-        stroke="var(--positive)" strokeWidth="4" strokeLinecap="round"
+        stroke="var(--accent)" strokeWidth="4" strokeLinecap="round"
         strokeDasharray={c} strokeDashoffset={c * (1 - pct)}
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
         style={{ transition: 'stroke-dashoffset 0.4s ease' }}
       />
       <text x="50%" y="50%" textAnchor="middle" dominantBaseline="central" className="tnum"
-        style={{ fontSize: 13, fontWeight: 800, fill: 'var(--text-primary)' }}>
+        style={{ fontSize: 13, fontWeight: 600, fill: 'var(--text-primary)' }}>
         {done}/{total}
       </text>
     </svg>
@@ -57,7 +57,7 @@ export default function SetupChecklist({ storageKey, items, title = 'Get set up'
             style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
             <span className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0"
               style={{
-                background: item.done ? 'var(--positive)' : 'transparent',
+                background: item.done ? 'var(--accent)' : 'transparent',
                 border: item.done ? 'none' : '1.5px solid var(--card-border)',
                 color: '#fff',
               }}>

@@ -102,7 +102,7 @@ export default function App() {
     // this meta tag, so it has to flip with the in-app toggle or it stays the
     // light-mode blue even when the rest of the app has gone dark.
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', dark ? '#000000' : look === 'classic' ? '#185894' : '#f5f7fa')
+    if (meta) meta.setAttribute('content', dark ? (look === 'classic' ? '#000000' : '#0b0d10') : look === 'classic' ? '#185894' : '#f5f7fa')
   }, [dark, look])
 
   useEffect(() => {

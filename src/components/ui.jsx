@@ -35,10 +35,10 @@ export function SeeAll({ to, children = 'See all' }) {
 /** Standard page header: title + subtitle on the left, action buttons on the right. */
 export function PageHeader({ title, subtitle, children }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-8 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-black text-primary tracking-tight">{title}</h1>
-        {subtitle && <p className="text-muted text-sm mt-1">{subtitle}</p>}
+        <h1 className="page-title text-2xl sm:text-3xl font-black text-primary tracking-tight">{title}</h1>
+        {subtitle && <p className="text-muted text-[15px] mt-1.5">{subtitle}</p>}
       </div>
       {children && <div className="flex items-center gap-2 flex-wrap">{children}</div>}
     </div>

@@ -439,7 +439,7 @@ export default function Settings() {
         >
           {proLoading ? null : isPro ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
-              style={{ background: 'var(--positive-bg)', color: 'var(--positive)', border: '1px solid var(--positive)' }}>
+              style={{ background: 'var(--nav-item-active)', color: 'var(--accent-text)' }}>
               Active
             </span>
           ) : (
