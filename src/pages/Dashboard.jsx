@@ -14,6 +14,8 @@ import { useTransactions } from '../hooks/useTransactions'
 import { bucketMonthlyTotals, computeSavingsRate } from '../lib/savingsRate'
 import { PageHeader, StatCard, EmptyState, PageSkeleton, SectionTitle } from '../components/ui'
 import MerchantLogo from '../components/MerchantLogo'
+import TransactionRow from '../components/TransactionRow'
+import { buildTxnDetails } from '../lib/txnDetails'
 import MonthFlipper, { monthKeyNow, monthLabel } from '../components/MonthFlipper'
 import SetupChecklist from '../components/SetupChecklist'
 import InsightsCard from '../components/InsightsCard'
@@ -62,6 +64,7 @@ export default function Dashboard() {
   const { tracked: trackedSubs } = useSubscriptions(user?.id)
   const { isPro } = useIsPro(user.id)
   const [addMenuOpen, setAddMenuOpen] = useState(false)
+  const [openActivityKey, setOpenActivityKey] = useState(null) // which Recent Activity row is expanded
   const addMenuRef = useRef(null)
   const [viewMonth, setViewMonth] = useState(monthKeyNow())
   const isCurrentMonth = viewMonth === monthKeyNow()
@@ -179,9 +182,14 @@ export default function Dashboard() {
   const sorted   = Object.entries(catMap).sort((a, b) => b[1] - a[1])
   const spendPieData = sortByValueDesc(Object.entries(catMap).map(([name, value]) => ({ name, value })))
 
+  // Same six rows as before (manual + imported/synced, newest first), but built
+  // from the original rows so the expanded view can show account, merchant,
+  // notes etc. `title` matches exactly what the row showed before.
   const recentActivity = [
-    ...allIncome.map(i => ({ ...i, kind: 'income' })),
-    ...allExpenses.map(e => ({ ...e, kind: 'expense' })),
+    ...income.map(i => ({ ...i, kind: 'income', title: i.source, rowKey: `inc-${i.id}` })),
+    ...expenses.map(e => ({ ...e, kind: 'expense', title: e.description, rowKey: `exp-${e.id}` })),
+    ...incomeTxns.map(t => ({ ...t, title: t.source || t.description || 'Account', rowKey: `txn-${t.id}` })),
+    ...expenseTxns.map(t => ({ ...t, title: t.description, rowKey: `txn-${t.id}` })),
   ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 6)
 
   const surplus = totalIncome - totalExpenses
@@ -471,23 +479,26 @@ export default function Dashboard() {
             <EmptyState Icon={BarChart3} title="No activity yet" sub="Your latest income and expenses will show up here." />
           ) : (
             <div>
-              {recentActivity.map(item => (
-                <div key={item.id + item.kind} className="list-row">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <MerchantLogo name={item.source || item.description} size={36}
+              {recentActivity.map(item => {
+                const amountText = `${item.kind === 'income' ? '+' : '-'}${fmt(item.amount)}`
+                const amountColor = item.kind === 'income' ? 'var(--text-primary)' : 'var(--negative-strong)'
+                const open = openActivityKey === item.rowKey
+                return (
+                  <TransactionRow key={item.rowKey}
+                    expanded={open}
+                    onToggle={() => setOpenActivityKey(open ? null : item.rowKey)}
+                    logo={<MerchantLogo name={item.title} size={36}
                       FallbackIcon={item.kind === 'income' ? ArrowUpRight : ArrowDownRight}
                       fallbackBg={item.kind === 'income' ? 'var(--positive-bg)' : 'var(--negative-bg)'}
-                      fallbackColor={item.kind === 'income' ? 'var(--positive)' : 'var(--negative)'} />
-                    <div className="min-w-0">
-                      <p className="font-semibold text-sm text-primary truncate">{item.source || item.description}</p>
-                      <p className="text-xs text-muted">{item.date}</p>
-                    </div>
-                  </div>
-                  <span className="font-black text-sm tnum flex-shrink-0" style={{ color: item.kind === 'income' ? 'var(--text-primary)' : 'var(--negative-strong)' }}>
-                    {item.kind === 'income' ? '+' : '-'}{fmt(item.amount)}
-                  </span>
-                </div>
-              ))}
+                      fallbackColor={item.kind === 'income' ? 'var(--positive)' : 'var(--negative)'} />}
+                    title={item.title}
+                    meta={item.date}
+                    amountText={amountText}
+                    amountColor={amountColor}
+                    details={buildTxnDetails(item, { title: item.title, amountText, amountColor })}
+                  />
+                )
+              })}
             </div>
           )}
         </div>

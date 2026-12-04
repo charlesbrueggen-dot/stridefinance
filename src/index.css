@@ -529,6 +529,32 @@ input[type="range"] {
 }
 .list-row:last-child { border-bottom: none; }
 
+/* ── Expandable transaction row (src/components/TransactionRow.jsx) ───────── */
+.txn-row-list { border-bottom: 1px solid var(--card-border); }
+.txn-row-list:last-child { border-bottom: none; }
+.txn-row-list .txn-row-head { padding: 12px 4px; }
+.txn-row-card { padding: 16px; }
+.txn-row-head { cursor: pointer; border-radius: 12px; outline: none; }
+.txn-row-head:focus-visible { box-shadow: 0 0 0 2px var(--accent, var(--info)); }
+.txn-row-chevron { transition: transform 0.22s ease; flex-shrink: 0; }
+.txn-row-panel { display: grid; transition: grid-template-rows 0.22s ease; }
+.txn-row-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px 16px;
+  margin: 4px 4px 12px 52px; /* lines up under the title, past the 36px logo */
+  padding-top: 10px;
+  border-top: 1px dashed var(--card-border);
+}
+.txn-row-card .txn-row-details { margin: 12px 0 0 48px; }
+@media (max-width: 480px) {
+  .txn-row-details, .txn-row-card .txn-row-details { margin-left: 0; grid-template-columns: 1fr 1fr; }
+}
+.txn-row-detail dd { margin: 2px 0 0; }
+@media (prefers-reduced-motion: reduce) {
+  .txn-row-panel, .txn-row-chevron { transition: none; }
+}
+
 /* ── Sidebar / bottom-nav shell ────────────────────────────────────────────── */
 .nav-item {
   display: flex;
