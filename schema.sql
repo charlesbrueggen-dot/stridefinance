@@ -623,3 +623,130 @@ create table if not exists retirement_plans (
 alter table retirement_plans enable row level security;
 create policy "Users manage own retirement plan" on retirement_plans for all
   using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- =============================================
+-- FREE_INSIGHTS (Phase 4: one free AI insight per month for free users)
+--
+-- One row per user per calendar month ('YYYY-MM'). The server route
+-- api/free-insight.js claims the row BEFORE calling Claude, so the AI is
+-- called at most once per user per month no matter how often Home loads.
+--
+-- Security: users may only READ their own rows. There are deliberately no
+-- insert/update/delete policies — only the server (service-role key) writes,
+-- so nobody can delete their row from the browser to get extra AI calls.
+--
+-- NOT YET APPLIED to production. Apply with the Supabase SQL editor or
+-- `supabase db push` after review.
+-- =============================================
+create table if not exists free_insights (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  month text not null check (month ~ '^\d{4}-\d{2}$'),
+  status text not null default 'pending' check (status in ('pending', 'ready')),
+  kind text,          -- 'subscriptions' | 'category_jump' | 'top_category'
+  insight text,       -- the sentence shown to the user
+  facts jsonb,        -- the real numbers the sentence was written from
+  source text check (source in ('ai', 'template')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id, month)
+);
+
+alter table free_insights enable row level security;
+
+drop policy if exists "Users can view own free insights" on free_insights;
+create policy "Users can view own free insights" on free_insights
+  for select using (auth.uid() = user_id);
+
+-- =============================================
+-- USER_IMPORT_STATUS (Phase 5: remember each user's last successful import)
+--
+-- One row per user. Import.jsx upserts it after every successful CSV/XLS
+-- import; Home and Accounts read it to show free users a "your last import
+-- was N days ago" reminder.
+--
+-- Not sensitive (just dates and a count), so users manage their own row
+-- directly — RLS keeps everyone limited to their own.
+-- =============================================
+create table if not exists user_import_status (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  first_import_at timestamptz not null default now(),
+  last_import_at timestamptz not null default now(),
+  last_import_rows integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+alter table user_import_status enable row level security;
+
+drop policy if exists "Users manage own import status" on user_import_status;
+create policy "Users manage own import status" on user_import_status
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Backfill from transactions people have already imported, so existing users
+-- get an accurate "last import" date right away.
+insert into user_import_status (user_id, first_import_at, last_import_at, last_import_rows)
+select user_id, min(created_at), max(created_at), 0
+from account_transactions
+where source_type = 'csv_import'
+group by user_id
+on conflict (user_id) do nothing;
+
+-- =============================================
+-- USER_MILESTONES (Phase 6: small-win celebrations)
+--
+-- Records which celebrations a user has already been shown, so each one
+-- appears only once (e.g. 'first_import', 'goal_<id>_50',
+-- 'under_budget_3_weeks'). Users manage their own rows; RLS keeps everyone
+-- limited to their own.
+-- =============================================
+create table if not exists user_milestones (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  milestone_key text not null,
+  shown_at timestamptz not null default now(),
+  primary key (user_id, milestone_key)
+);
+
+alter table user_milestones enable row level security;
+
+drop policy if exists "Users manage own milestones" on user_milestones;
+create policy "Users manage own milestones" on user_milestones
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- =============================================
+-- USER_PREFERENCES (Phase 7: bill & subscription alerts on/off)
+--
+-- One row per user for simple on/off settings that should follow the user
+-- across devices. A missing row means "all defaults" (alerts ON).
+-- Users manage only their own row (RLS).
+-- =============================================
+create table if not exists user_preferences (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  bill_alerts_enabled boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+alter table user_preferences enable row level security;
+
+drop policy if exists "Users manage own preferences" on user_preferences;
+create policy "Users manage own preferences" on user_preferences
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- =============================================
+-- Phase 8: "Stride helped you save" + weekly recap email
+--
+-- tracked_subscriptions.cancel_intent_at — set when the user taps
+--   "I want to cancel" on a detected subscription (a reminder; it is NOT
+--   counted as savings until they confirm they actually cancelled).
+-- user_preferences.weekly_email_enabled — the weekly recap on/off switch
+--   (also flipped off by the email's unsubscribe link).
+-- user_preferences.last_weekly_email_at — so a user never gets the same
+--   week's recap twice, even if the scheduled job runs again.
+-- user_preferences.last_test_email_at — limits "send me a test" to one
+--   every 2 minutes.
+-- Existing RLS policies on both tables already limit users to their own rows.
+-- =============================================
+alter table tracked_subscriptions add column if not exists cancel_intent_at timestamptz;
+
+alter table user_preferences add column if not exists weekly_email_enabled boolean not null default true;
+alter table user_preferences add column if not exists last_weekly_email_at timestamptz;
+alter table user_preferences add column if not exists last_test_email_at timestamptz;

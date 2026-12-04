@@ -1,8 +1,14 @@
 import { useState, useMemo, useRef } from 'react'
 import {
-  Sparkle, Check, Cloud, AlertTriangle, PartyPopper, Zap,
+  Sparkle, Check, Cloud, AlertTriangle, PartyPopper, Zap, RefreshCw,
 } from 'lucide-react'
-import { authHeader } from '../lib/supabase'
+// `supabase` was accidentally dropped from this import in an earlier commit,
+// which made the preview/import steps crash ("supabase is not defined").
+import { supabase, authHeader } from '../lib/supabase'
+import { recordImport } from '../hooks/useLastImport'
+import { notifyDataChanged } from '../lib/dataEvents'
+import { useProLocked } from '../components/ProLock'
+import { useUpgrade } from '../components/UpgradeModal'
 import { useAuth } from '../App'
 import { useTransactions, autoCategorize } from '../hooks/useTransactions'
 import { useIsPro } from '../hooks/useIsPro'
@@ -50,6 +56,8 @@ export default function Import() {
   const [step, setStep] = useState(0)
   const fileInputRef = useRef(null)
   const [upgrading, setUpgrading] = useState(false)
+  const proLocked = useProLocked()
+  const { openUpgrade } = useUpgrade()
 
   // ── File + raw grid ────────────────────────────────────────────────────────
   const [headers, setHeaders] = useState([])
@@ -315,6 +323,8 @@ export default function Import() {
     }
     setImporting(false)
     if (failed) return
+    await recordImport(user.id, inserted) // Phase 5: remember the last successful import
+    notifyDataChanged() // Phase 6: lets the celebrator notice a first import
     setDoneCount(inserted)
     setStep(3)
     reloadTxns()
@@ -328,6 +338,21 @@ export default function Import() {
 
   return (
     <div>
+      {/* Phase 5: a gentle Pro mention while free users do the manual work */}
+      {proLocked && step < 3 && (
+        <div className="rounded-2xl px-4 py-3 mb-4 flex items-center gap-3 flex-wrap"
+          style={{ background: 'var(--info-bg)', border: '1px solid var(--card-border)' }}>
+          <RefreshCw size={16} style={{ color: 'var(--info)' }} className="flex-shrink-0" />
+          <p className="text-sm text-primary flex-1 min-w-[200px]">
+            Tired of downloading files? <span className="font-semibold">Stride Pro connects your bank</span> and brings in new transactions automatically.
+          </p>
+          <button type="button" onClick={() => openUpgrade('Automatic bank sync')}
+            className="text-sm font-bold underline" style={{ color: 'var(--info)' }}>
+            Learn about Pro
+          </button>
+        </div>
+      )}
+
       {step === 0 && (
         <div className="card p-6">
           <p className="font-bold text-primary mb-1">Step 1: Upload File</p>

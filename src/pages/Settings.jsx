@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
   Moon, Sun, LogOut, Sparkle, Zap, Download, Trash2, AlertTriangle, X,
-  User, Palette, Database, ShieldCheck, FlaskConical, Users, Copy, Check, LogOut as LeaveIcon,
+  User, Palette, Database, ShieldCheck, FlaskConical, Users, Copy, Check, LogOut as LeaveIcon, Bell, Mail,
 } from 'lucide-react'
 import { supabase, authHeader } from '../lib/supabase'
 import { useAuth } from '../App'
@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '../components/ui'
 import { FORCE_FREE_KEY, FORCE_PRO_KEY } from '../hooks/useIsPro'
 import { useHousehold } from '../hooks/useHousehold'
+import { useBillAlerts } from '../components/BillAlerts'
 
 // Every table that holds the user's actual financial records — cleared by "Clear All Data".
 // Deliberately excludes `subscriptions` (Stripe/Pro billing status) and `plaid_items`
@@ -54,10 +55,29 @@ function SettingsRow({ label, sub, children }) {
   )
 }
 
+// Small On/Off switch matching the Style (Clean/Classic) control.
+function OnOffToggle({ label, value, onChange }) {
+  return (
+    <div className="flex rounded-xl p-1" role="group" aria-label={label}
+      style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
+      {[[true, 'On'], [false, 'Off']].map(([v, text]) => (
+        <button key={text} onClick={() => onChange(v)} aria-pressed={value === v}
+          className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+          style={value === v
+            ? { background: 'var(--card-bg-solid)', color: 'var(--text-primary)', boxShadow: '0 1px 3px var(--shadow-color)' }
+            : { color: 'var(--text-muted)' }}>
+          {text}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export default function Settings() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const { dark, setDark, look, setLook } = useOutletContext()
+  const billAlerts = useBillAlerts()
 
   const [realIsPro, setRealIsPro] = useState(false)
   const [proLoading, setProLoading] = useState(true)
@@ -184,6 +204,37 @@ export default function Settings() {
     } catch { setUpgrading(false) }
   }
 
+  // Phase 8: weekly recap email on/off + "send me a test" (to your own email only).
+  const weeklyOn = billAlerts?.prefs?.weekly_email_enabled !== false
+  const [testEmail, setTestEmail] = useState({ sending: false, message: '', ok: false })
+  // Hidden until email is set up on the server (RESEND_API_KEY etc. in Vercel);
+  // then they appear on their own, with no code change needed.
+  const [emailReady, setEmailReady] = useState(false)
+  useEffect(() => {
+    let alive = true
+    fetch('/api/weekly-recap?action=status')
+      .then(r => (r.ok ? r.json() : { ready: false }))
+      .then(b => { if (alive) setEmailReady(b?.ready === true) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+  const handleTestEmail = async () => {
+    setTestEmail({ sending: true, message: '', ok: false })
+    try {
+      const res = await fetch('/api/weekly-recap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+        body: JSON.stringify({ userId: user.id, action: 'test' }),
+      })
+      const body = await res.json().catch(() => ({}))
+      setTestEmail(res.ok
+        ? { sending: false, ok: true, message: `Sent to ${body.sentTo}. It can take a minute to arrive (check spam too).` }
+        : { sending: false, ok: false, message: body.error || "Couldn't send the test email." })
+    } catch {
+      setTestEmail({ sending: false, ok: false, message: "Couldn't reach the server. Try again in a moment." })
+    }
+  }
+
   const handleSignOut = async () => {
     await supabase.auth.signOut()
     navigate('/auth')
@@ -246,6 +297,36 @@ export default function Settings() {
           </div>
         </SettingsRow>
       </SettingsSection>
+
+      {billAlerts && (
+        <SettingsSection Icon={Bell} title="Notifications">
+          <SettingsRow label="Bill & subscription alerts"
+            sub={billAlerts.enabled
+              ? 'On: the bell shows charges due in 1–3 days, and Home lists the next 30 days'
+              : 'Off: no bell and no upcoming-bills card'}>
+            <OnOffToggle label="Bill & subscription alerts" value={billAlerts.enabled} onChange={billAlerts.setEnabled} />
+          </SettingsRow>
+          {emailReady && <>
+          <SettingsRow label="Weekly recap email"
+            sub={weeklyOn
+              ? 'On: a short recap of your week every Sunday morning (US Central)'
+              : 'Off: no weekly emails'}>
+            <OnOffToggle label="Weekly recap email" value={weeklyOn}
+              onChange={v => billAlerts.setPreference('weekly_email_enabled', v)} />
+          </SettingsRow>
+          <div className="pt-3">
+            <button onClick={handleTestEmail} disabled={testEmail.sending} className="btn-secondary text-sm">
+              <Mail size={14} /> {testEmail.sending ? 'Sending…' : 'Send me a test recap'}
+            </button>
+            {testEmail.message && (
+              <p className="text-xs mt-2" style={{ color: testEmail.ok ? 'var(--positive)' : 'var(--negative-strong)' }}>
+                {testEmail.message}
+              </p>
+            )}
+          </div>
+          </>}
+        </SettingsSection>
+      )}
 
       <SettingsSection Icon={User} title="Account">
         <SettingsRow label="Signed in as" sub={user?.email}>
@@ -353,7 +434,7 @@ export default function Settings() {
       <SettingsSection Icon={ShieldCheck} title="Stride Pro">
         <SettingsRow
           label={proLoading ? 'Checking…' : isPro ? 'Pro is active' : 'Free plan'}
-          sub={isPro ? 'AI Coach, bank sync, imports, investments & more are unlocked.' : 'Unlock AI Coach, automatic bank sync, CSV import, and more.'}
+          sub={isPro ? 'AI Coach, bank sync, investments & more are unlocked.' : 'Unlock AI Coach, automatic bank sync, investment & loan tracking, and more.'}
         >
           {proLoading ? null : isPro ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"

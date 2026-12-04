@@ -7,9 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "demo:recurring": "node scripts/demo-recurring.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@supabase/supabase-js": "^2.39.0",
     "lucide-react": "^1.24.0",
     "react": "^18.2.0",

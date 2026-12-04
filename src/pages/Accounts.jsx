@@ -2,6 +2,7 @@
 // Full Plaid integration — connects real banks, auto-syncs transactions
 // Manual accounts still supported alongside Plaid-connected ones
 import { useState, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Landmark, PiggyBank, CreditCard, TrendingUp, Banknote,
   ArrowUpRight, ArrowDownRight, ArrowLeftRight, Sparkle, Zap, Link2,
@@ -22,6 +23,9 @@ import { useDarkMode } from '../hooks/useDarkMode'
 import MerchantLogo from '../components/MerchantLogo'
 import { DATE_RANGE_OPTIONS, inDateRange } from '../lib/dateRange'
 import SwipeableRow from '../components/SwipeableRow'
+import TransactionRow from '../components/TransactionRow'
+import ImportReminderBanner from '../components/ImportReminderBanner'
+import { buildTxnDetails } from '../lib/txnDetails'
 
 const today = () => new Date().toISOString().split('T')[0]
 
@@ -165,7 +169,13 @@ export default function Accounts() {
   const [txnFilter,   setTxnFilter]   = useState('all')
   const [search,      setSearch]      = useState('')
   const [dateRange,   setDateRange]   = useState('all')
-  const [tab,         setTab]         = useState('accounts') // 'accounts' | 'connect' | 'import'
+  const [openTxnId,   setOpenTxnId]   = useState(null) // which transaction row is expanded
+  // Deep links like /accounts?tab=import (Dashboard quick access) open a tab directly.
+  const [searchParams] = useSearchParams()
+  const [tab,         setTab]         = useState(() => {
+    const t = searchParams.get('tab')
+    return ['accounts', 'connect', 'import', 'rules'].includes(t) ? t : 'accounts'
+  }) // 'accounts' | 'connect' | 'import' | 'rules'
 
   const { isPro, proLoading } = useIsPro(user.id)
   const dark = useDarkMode()
@@ -424,6 +434,9 @@ export default function Accounts() {
             sub={`${accounts.filter(a => a.type === 'Credit Card').length} cards`} />
         </div>
       )}
+
+      {/* Phase 5: free users' "last import was N days ago" reminder */}
+      {tab !== 'import' && <ImportReminderBanner userId={user.id} onImportNow={() => setTab('import')} />}
 
       {/* Tabs — sized to always fit on one line, even on small phones */}
       <div className="flex flex-wrap gap-1 mb-5">
@@ -779,15 +792,34 @@ export default function Accounts() {
                 {visibleTxns.map(txn => {
                   const acc = accounts.find(a => a.id === txn.account_id)
                   const isOwn = txn.user_id === user.id
+                  const amountText = `${txn.kind === 'expense' ? '-' : txn.kind === 'income' ? '+' : ''}${fmt(txn.amount)}`
+                  const open = openTxnId === txn.id
                   return (
                     <SwipeableRow key={txn.id} onEdit={isOwn ? () => openEditTxn(txn) : undefined} onDelete={isOwn ? () => handleDeleteTxn(txn.id) : undefined}>
-                    <div className="card p-4 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <MerchantLogo name={txn.merchant || txn.description} FallbackIcon={KIND_ICON[txn.kind]}
-                          fallbackBg={KIND_BG[txn.kind]} fallbackColor={KIND_COLOR[txn.kind]} size={36} />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap min-w-0">
-                            <p className="font-semibold text-sm text-primary truncate flex-1 min-w-0">{txn.description}</p>
+                    <TransactionRow
+                      variant="card"
+                      expanded={open}
+                      onToggle={() => setOpenTxnId(open ? null : txn.id)}
+                      logo={<MerchantLogo name={txn.merchant || txn.description} FallbackIcon={KIND_ICON[txn.kind]}
+                        fallbackBg={KIND_BG[txn.kind]} fallbackColor={KIND_COLOR[txn.kind]} size={36} />}
+                      title={txn.description}
+                      amountText={amountText}
+                      amountColor={KIND_STRONG[txn.kind]}
+                      details={buildTxnDetails(txn, { title: txn.description, accountName: acc?.name, amountText, amountColor: KIND_STRONG[txn.kind] })}
+                      meta={<>
+                        {txn.kind === 'expense'
+                          ? `${txn.category || ''} · ${txn.subcategory || ''}`
+                          : txn.kind === 'income' ? txn.source || 'Income' : 'Transfer'}
+                        {' · '}{txn.date}
+                        {acc ? ` · ${acc.name}` : ''}
+                        {txn.card_last4 ? ` ··${txn.card_last4}` : ''}
+                      </>}
+                      actions={isOwn ? <>
+                        {/* Hidden below lg — swiping the row reveals the same actions there (see SwipeableRow) */}
+                        <button onClick={() => openEditTxn(txn)} className="hidden lg:inline-flex text-muted hover:text-primary" aria-label="Edit transaction"><Pencil size={14} /></button>
+                        <button onClick={() => handleDeleteTxn(txn.id)} className="hidden lg:inline-flex text-muted hover:text-red-500" aria-label="Delete transaction"><Trash2 size={14} /></button>
+                      </> : null}
+                      badges={<>
                             {txn.source_type === 'plaid' && (
                               <span className="text-xs px-1.5 py-0.5 rounded font-medium flex-shrink-0 inline-flex items-center gap-1"
                                 style={{ background: 'var(--positive-bg)', color: 'var(--positive)' }}>
@@ -812,28 +844,8 @@ export default function Accounts() {
                                 household
                               </span>
                             )}
-                          </div>
-                          <p className="text-xs text-muted">
-                            {txn.kind === 'expense'
-                              ? `${txn.category || ''} · ${txn.subcategory || ''}`
-                              : txn.kind === 'income' ? txn.source || 'Income' : 'Transfer'}
-                            {' · '}{txn.date}
-                            {acc ? ` · ${acc.name}` : ''}
-                            {txn.card_last4 ? ` ··${txn.card_last4}` : ''}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <p className="font-black text-sm" style={{ color: KIND_STRONG[txn.kind] }}>
-                          {txn.kind === 'expense' ? '-' : txn.kind === 'income' ? '+' : ''}{fmt(txn.amount)}
-                        </p>
-                        {/* Hidden below lg — swiping the row reveals the same actions there (see SwipeableRow) */}
-                        {isOwn && <>
-                          <button onClick={() => openEditTxn(txn)} className="hidden lg:inline-flex text-muted hover:text-primary"><Pencil size={14} /></button>
-                          <button onClick={() => handleDeleteTxn(txn.id)} className="hidden lg:inline-flex text-muted hover:text-red-500"><Trash2 size={14} /></button>
-                        </>}
-                      </div>
-                    </div>
+                      </>}
+                    />
                     </SwipeableRow>
                   )
                 })}
