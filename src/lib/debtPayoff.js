@@ -16,6 +16,13 @@ export const DEBT_KINDS = {
   other:         { label: 'Other Debt',    plural: 'Other Debt' },
 }
 
+// Loans & Debts is free for credit cards, personal loans, medical and other
+// debt. The bigger loans — and their extra tools (forgiveness tracking,
+// amortization) — plus importing loans from the bank (Plaid) are Pro.
+export const PRO_DEBT_KINDS = ['student_loan', 'mortgage', 'auto_loan']
+export const isProDebtKind = kind => PRO_DEBT_KINDS.includes(kind)
+export const BIG_LOANS_FEATURE = 'Student loans, mortgages & auto loans'
+
 export const STUDENT_LOAN_TYPES = [
   { value: 'federal_subsidized',   label: 'Federal Direct Subsidized' },
   { value: 'federal_unsubsidized', label: 'Federal Direct Unsubsidized' },

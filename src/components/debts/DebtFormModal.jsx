@@ -8,8 +8,11 @@ import { X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import {
   DEBT_KINDS, STUDENT_LOAN_TYPES, REPAYMENT_PLANS, LOAN_STATUSES, FORGIVENESS_PROGRAMS,
+  isProDebtKind, BIG_LOANS_FEATURE,
 } from '../../lib/debtPayoff'
 import { KIND_ICON } from './debtUi'
+import { useProLocked, ProBadge } from '../ProLock'
+import { useUpgrade } from '../UpgradeModal'
 
 const blank = kind => ({
   kind, name: '', lender: '', balance: '', apr: '', minimum_payment: '', due_day: '',
@@ -37,7 +40,9 @@ function Field({ label, hint, children, className = '' }) {
 }
 
 export default function DebtFormModal({ userId, debt, defaultKind = 'credit_card', cardAccounts = [], onClose, onSaved }) {
-  const [form, setForm] = useState(() => (debt ? toForm(debt) : blank(defaultKind)))
+  const proLocked = useProLocked()
+  const { openUpgrade } = useUpgrade()
+  const [form, setForm] = useState(() => (debt ? toForm(debt) : blank(proLocked && isProDebtKind(defaultKind) ? 'credit_card' : defaultKind)))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
@@ -86,11 +91,13 @@ export default function DebtFormModal({ userId, debt, defaultKind = 'credit_card
             {Object.entries(DEBT_KINDS).map(([k, meta]) => {
               const Icon = KIND_ICON[k]
               const active = kind === k
+              const kindLocked = proLocked && isProDebtKind(k)
               return (
-                <button type="button" key={k} onClick={() => setForm(f => ({ ...blank(k), name: f.name, balance: f.balance, apr: f.apr, minimum_payment: f.minimum_payment, due_day: f.due_day, lender: f.lender }))}
+                <button type="button" key={k} onClick={() => kindLocked ? openUpgrade(BIG_LOANS_FEATURE) : setForm(f => ({ ...blank(k), name: f.name, balance: f.balance, apr: f.apr, minimum_payment: f.minimum_payment, due_day: f.due_day, lender: f.lender }))}
                   className="rounded-xl p-2.5 text-xs font-bold flex flex-col items-center gap-1 transition-colors"
-                  style={{ border: `1px solid ${active ? 'var(--accent)' : 'var(--card-border)'}`, background: active ? 'var(--nav-item-active)' : 'transparent', color: active ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                  style={{ border: `1px solid ${active ? 'var(--accent)' : 'var(--card-border)'}`, background: active ? 'var(--nav-item-active)' : 'transparent', color: active ? 'var(--text-primary)' : 'var(--text-muted)', opacity: kindLocked ? 0.7 : 1 }}>
                   <Icon size={17} /> {meta.label}
+                  {kindLocked && <ProBadge />}
                 </button>
               )
             })}

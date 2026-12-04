@@ -43,8 +43,9 @@ Good for checking locks, badges and popups. Pro features that run on the server 
 - [ ] The **AI Coach** banner and the **Subscription alerts** card (if shown) have a small **PRO** badge and look slightly faded.
 - [ ] Tapping one opens a popup: "*… is a Pro feature*", "*$6.99/month*", **Upgrade to Pro** and **Maybe later**.
 - [ ] **Maybe later** (or the Esc key) closes it. **Upgrade to Pro** goes to the normal Stripe checkout.
-- [ ] The **+ Add** menu: Subscription, Investment and Loan/Debt show a PRO badge and open the same popup.
-- [ ] Quick-access tiles: **Bank Sync**, **Investments** and **Loans & Debts** show a PRO badge and open the popup.
+- [ ] The **+ Add** menu: Subscription and Investment show a PRO badge and open the same popup. Loan/Debt has no badge and opens the add-debt form.
+- [ ] Quick-access tiles: **Bank Sync** and **Investments** show a PRO badge and open the popup. **Loans & Debts** opens normally.
+- [ ] Loans & Debts (free): you can add credit cards, personal loans, medical and other debt and use the Payoff Plan. Student Loan, Mortgage and Auto Loan, the Student Loans tab and **Connect loans** show a PRO badge and open the upgrade popup.
 
 **Pro:**
 - [ ] No PRO badges anywhere. The AI Coach banner opens the Coach, and the tiles and Add menu open their pages normally.

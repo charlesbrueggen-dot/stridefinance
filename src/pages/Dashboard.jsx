@@ -44,18 +44,18 @@ const ADD_MENU = [
   // `pro` = the feature name shown in the upgrade popup when a free user picks it
   { label: 'Subscription', Icon: Repeat,        path: '/subscriptions?add=1', pro: 'Subscription tracking' },
   { label: 'Investment',  Icon: TrendingUp,     path: '/investments?add=1',   pro: 'Investment portfolio tracking' },
-  { label: 'Loan / Debt', Icon: HandCoins,      path: '/loans?add=1',         pro: 'Loans & debts' },
+  { label: 'Loan / Debt', Icon: HandCoins,      path: '/loans?add=1' },
 ]
 
-// Quick-access tiles. Bank sync and Loans & Debts were added so free users can
-// see (locked) what Pro adds; for Pro users they're just shortcuts.
+// Quick-access tiles. Bank sync and Investments show free users (locked) what
+// Pro adds; Loans & Debts is free (only bigger loans are Pro, on the page itself).
 const QUICK_ACCESS = [
   { label: 'Goals',         Icon: Target,     path: '/goals' },
   { label: 'Import Data',   sub: 'Upload CSV files',   Icon: Download,   path: '/accounts?tab=import' },
   { label: 'Analytics',     sub: 'Charts & reports',   Icon: BarChart3,  path: '/analytics' },
   { label: 'Bank Sync',     sub: 'Connect your bank',  Icon: Landmark,   path: '/accounts?tab=connect', pro: 'Automatic bank sync' },
   { label: 'Investments',   sub: 'Track holdings',     Icon: TrendingUp, path: '/investments',          pro: 'Investment portfolio tracking' },
-  { label: 'Loans & Debts', sub: 'Payoff planner',     Icon: HandCoins,  path: '/loans',                pro: 'Loans & debts' },
+  { label: 'Loans & Debts', sub: 'Payoff planner',     Icon: HandCoins,  path: '/loans' },
 ]
 
 const greeting = () => {

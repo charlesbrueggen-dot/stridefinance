@@ -8,7 +8,8 @@ import { startProCheckout, PRO_PRICE_LABEL } from '../lib/checkout'
 const PRO_PERKS = [
   'AI Coach with your real numbers',
   'Automatic bank sync (Plaid)',
-  'Investments, subscriptions & loan tracking',
+  'Investments & subscription tracking',
+  'Student loans, mortgages & auto loans, imported from your bank',
 ]
 
 export default function ProGate({ feature, Icon, description, userId }) {

@@ -1,13 +1,17 @@
 // src/pages/Loans.jsx
-// Loans & Debts (Pro). Real debts — credit cards, student loans, auto loans, mortgages,
+// Loans & Debts. Free for credit cards, personal, medical and other debt (plus the
+// payoff planner and IOUs); student loans, mortgages, auto loans and importing
+// loans from the bank (Plaid) are Pro — see PRO_DEBT_KINDS in lib/debtPayoff.js.
+// Real debts — credit cards, student loans, auto loans, mortgages,
 // personal and medical debt — each with a detail view (what-if calculator, payoff chart,
 // payment log), plus a multi-debt payoff planner. The original person-to-person IOU
 // tracker (money you lent to / borrowed from people) lives on the "People" tab.
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  Handshake, ArrowUpRight, ArrowDownRight, Check, Trash2, Users, HandCoins, Wallet, X,
+  ArrowUpRight, ArrowDownRight, Check, Trash2, Users, HandCoins, Wallet, X,
   CreditCard, GraduationCap, Landmark, LayoutGrid, Target, Plus, ChevronRight, Percent, CalendarClock, Flame,
+  Lock, Zap,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../App'
@@ -16,9 +20,10 @@ import { fmtCompact, fmtCurrency as fmt } from '../lib/format'
 import { calcWithInterest } from '../lib/loanMath'
 import {
   DEBT_KINDS, minPaymentOf, monthlyInterest, simulatePlan, utilization, utilizationTone, forgivenessTarget,
-  monthYearLabel, STUDENT_LOAN_TYPES,
+  monthYearLabel, STUDENT_LOAN_TYPES, isProDebtKind, BIG_LOANS_FEATURE,
 } from '../lib/debtPayoff'
-import ProGate from '../components/ProGate'
+import ProLock, { ProBadge } from '../components/ProLock'
+import { useUpgrade } from '../components/UpgradeModal'
 import { PageHeader, StatCard, EmptyState, PageSkeleton, SegTabs } from '../components/ui'
 import { useIsPro } from '../hooks/useIsPro'
 import ConnectProductModal from '../components/ConnectProductModal'
@@ -42,6 +47,8 @@ export default function Loans() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const { isPro, proLoading } = useIsPro(user.id)
+  const { openUpgrade } = useUpgrade()
+  const locked = !proLoading && !isPro
   const { accounts } = useTransactions()
   const [rawDebts, setRawDebts] = useState([])
   const [loans, setLoans] = useState([])
@@ -67,12 +74,20 @@ export default function Loans() {
 
   // Deep link from the Dashboard's "+ Add" menu: /loans?add=1
   useEffect(() => {
-    if (!proLoading && !loading && isPro && new URLSearchParams(window.location.search).get('add') === '1') setFormFor({ kind: 'credit_card' })
+    if (!proLoading && !loading && new URLSearchParams(window.location.search).get('add') === '1') setFormFor({ kind: 'credit_card' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proLoading, loading, isPro])
 
   const cardAccounts = accounts.filter(a => a.type === 'Credit Card')
-  const debts = useMemo(() => withLinkedBalances(rawDebts, accounts), [rawDebts, accounts])
+  const allDebts = useMemo(() => withLinkedBalances(rawDebts, accounts), [rawDebts, accounts])
+  // Free users: Pro-kind debts (e.g. saved while subscribed) stay in the
+  // database but are left out of every list, total and plan until they upgrade.
+  const debts = useMemo(() => (locked ? allDebts.filter(d => !isProDebtKind(d.kind)) : allDebts), [allDebts, locked])
+  const lockedCount = locked ? allDebts.filter(d => isProDebtKind(d.kind) && !d.paid_off).length : 0
+  const upgradeBigLoans = () => openUpgrade(BIG_LOANS_FEATURE)
+  // Any "add" for a Pro kind opens the upgrade popup for free users
+  const startAdd = kind => (locked && isProDebtKind(kind) ? upgradeBigLoans() : setFormFor({ kind }))
+  const otherKind = locked ? 'personal_loan' : 'auto_loan'
   const open = debts.filter(d => !d.paid_off)
   const cards = open.filter(d => d.kind === 'credit_card')
   const students = open.filter(d => d.kind === 'student_loan')
@@ -89,32 +104,27 @@ export default function Loans() {
 
   if (proLoading || loading) return <PageSkeleton stats={4} hero={false} />
 
-  if (!isPro) return (
-    <ProGate
-      feature="Loans & Debts"
-      Icon={Handshake}
-      description="Track credit cards, student loans and other debts in depth — utilization, forgiveness progress, what-if payoff calculators — and build an Avalanche or Snowball plan to become debt-free faster."
-      userId={user.id}
-    />
-  )
-
   const addButton = (
-    <button onClick={() => (tab === 'people' ? setShowIouModal(true) : setFormFor({ kind: tab === 'student' ? 'student_loan' : tab === 'other' ? 'auto_loan' : 'credit_card' }))} className="btn-primary text-sm">
+    <button onClick={() => (tab === 'people' ? setShowIouModal(true) : startAdd(tab === 'student' ? 'student_loan' : tab === 'other' ? otherKind : 'credit_card'))} className="btn-primary text-sm">
       <Plus size={15} /> {tab === 'people' ? 'Add IOU' : tab === 'student' ? 'Add student loan' : tab === 'cards' ? 'Add card' : 'Add debt'}
+      {tab === 'student' && locked && <ProBadge />}
     </button>
   )
+  const openConnect = () => (locked ? openUpgrade('Importing loans from your bank') : setShowConnect(true))
 
   return (
     <div>
       <PageHeader title="Loans & Debts" subtitle="See every debt in one place and plan your way to zero">
         {tab !== 'people' && (
-          <button onClick={() => setShowConnect(true)} className="btn-secondary text-sm">
-            <Landmark size={15} /> Connect loans
-          </button>
+          <ProLock feature="Importing loans from your bank">
+            <button onClick={() => setShowConnect(true)} className="btn-secondary text-sm">
+              <Landmark size={15} /> Connect loans
+            </button>
+          </ProLock>
         )}
         {addButton}
       </PageHeader>
-      {showConnect && (
+      {showConnect && !locked && (
         <ConnectProductModal userId={user.id} product="liabilities"
           onClose={() => setShowConnect(false)} onImported={load} />
       )}
@@ -125,15 +135,19 @@ export default function Loans() {
         <Overview
           open={open} cards={cards} students={students} others={others} paidOff={paidOff}
           totalDebt={totalDebt} totalMin={totalMin} weightedApr={weightedApr} interestMonth={interestMonth}
-          atMinimums={atMinimums} onOpen={setDetailId} onAdd={kind => setFormFor({ kind })} goPlan={() => changeTab('plan')}
-          onConnect={() => setShowConnect(true)}
+          atMinimums={atMinimums} onOpen={setDetailId} onAdd={startAdd} goPlan={() => changeTab('plan')}
+          onConnect={openConnect} locked={locked} lockedCount={lockedCount} onUpgrade={upgradeBigLoans} otherKind={otherKind}
         />
       )}
       {tab === 'cards' && <CardsTab cards={cards} onOpen={setDetailId} onAdd={() => setFormFor({ kind: 'credit_card' })} />}
-      {tab === 'student' && <StudentTab loans={students} onOpen={setDetailId} onAdd={() => setFormFor({ kind: 'student_loan' })} />}
+      {tab === 'student' && (locked
+        ? <BigLoansLocked count={lockedCount} onUpgrade={upgradeBigLoans} />
+        : <StudentTab loans={students} onOpen={setDetailId} onAdd={() => setFormFor({ kind: 'student_loan' })} />)}
       {tab === 'other' && (
-        <ListTab title="Other loans" items={others} onOpen={setDetailId} onAdd={() => setFormFor({ kind: 'auto_loan' })}
-          empty="Car loans, mortgages, personal loans and medical bills go here." />
+        <ListTab title="Other loans" items={others} onOpen={setDetailId} onAdd={() => startAdd(otherKind)}
+          empty={locked ? 'Personal loans, medical bills and other debts go here.' : 'Car loans, mortgages, personal loans and medical bills go here.'}>
+          {locked && <BigLoansLocked count={lockedCount} onUpgrade={upgradeBigLoans} compact />}
+        </ListTab>
       )}
       {tab === 'plan' && <PayoffPlanner debts={open} />}
       {tab === 'people' && <PeopleLoans userId={user.id} loans={loans} reload={load} showModal={showIouModal} setShowModal={setShowIouModal} />}
@@ -167,21 +181,43 @@ export default function Loans() {
 }
 
 // ── Overview ──────────────────────────────────────────────────────────────────
-function Overview({ open, cards, students, others, paidOff, totalDebt, totalMin, weightedApr, interestMonth, atMinimums, onOpen, onAdd, goPlan, onConnect }) {
+// ── Upsell for the Pro debt kinds (free users) ───────────────────────────────
+function BigLoansLocked({ count, onUpgrade, compact }) {
+  return (
+    <div className={`card ${compact ? 'p-4' : 'p-6'} flex flex-col sm:flex-row sm:items-center gap-4`}>
+      <div className="icon-chip flex-shrink-0"><Lock size={17} /></div>
+      <div className="flex-1 min-w-0">
+        <p className="font-black text-primary flex items-center gap-2">Student loans, mortgages &amp; auto loans <ProBadge /></p>
+        <p className="text-sm text-muted mt-1">
+          {count > 0
+            ? `You have ${count} saved. Upgrade to see them again and include them in your payoff plan.`
+            : 'Track bigger loans with forgiveness progress (PSLF), payoff timelines and amortization, and import balances straight from your loan servicer or bank.'}
+        </p>
+      </div>
+      <button onClick={onUpgrade} className="btn-primary text-sm self-start sm:self-center"><Zap size={14} /> Upgrade</button>
+    </div>
+  )
+}
+
+function Overview({ open, cards, students, others, paidOff, totalDebt, totalMin, weightedApr, interestMonth, atMinimums, onOpen, onAdd, goPlan, onConnect, locked, lockedCount, onUpgrade, otherKind }) {
+  const lockedCard = locked && lockedCount > 0 && <BigLoansLocked count={lockedCount} onUpgrade={onUpgrade} compact />
   if (open.length === 0) {
     return (
+      <div className="space-y-4">
+      {lockedCard}
       <div className="card p-6">
         <EmptyState Icon={HandCoins} title={paidOff.length ? 'You have no open debts 🎉' : 'Add your debts to get a plan'}
-          sub="Credit cards, student loans, car loans — add them once and Stride shows what each one really costs and the fastest way out.">
+          sub={`${locked ? 'Credit cards, personal loans, medical bills' : 'Credit cards, student loans, car loans'} — add them once and Stride shows what each one really costs and the fastest way out.`}>
           <div className="flex flex-wrap gap-2 justify-center">
             <button onClick={() => onAdd('credit_card')} className="btn-primary text-sm"><CreditCard size={14} /> Credit card</button>
-            <button onClick={() => onAdd('student_loan')} className="btn-secondary text-sm"><GraduationCap size={14} /> Student loan</button>
-            <button onClick={() => onAdd('auto_loan')} className="btn-secondary text-sm"><Landmark size={14} /> Other loan</button>
+            <button onClick={() => onAdd('student_loan')} className="btn-secondary text-sm"><GraduationCap size={14} /> Student loan{locked && <ProBadge />}</button>
+            <button onClick={() => onAdd(otherKind)} className="btn-secondary text-sm"><Landmark size={14} /> Other loan</button>
           </div>
-          <button onClick={onConnect} className="text-sm font-bold mt-3" style={{ color: 'var(--accent)' }}>
-            Or import them from your bank or loan servicer →
+          <button onClick={onConnect} className="text-sm font-bold mt-3 inline-flex items-center gap-1.5" style={{ color: 'var(--accent)' }}>
+            Or import them from your bank or loan servicer → {locked && <ProBadge />}
           </button>
         </EmptyState>
+      </div>
       </div>
     )
   }
@@ -235,6 +271,7 @@ function Overview({ open, cards, students, others, paidOff, totalDebt, totalMin,
       <div className="card p-3">
         {open.map(d => <DebtRow key={d.id} d={d} onOpen={onOpen} />)}
       </div>
+      {lockedCard}
     </div>
   )
 }

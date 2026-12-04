@@ -434,7 +434,7 @@ export default function Settings() {
       <SettingsSection Icon={ShieldCheck} title="Stride Pro">
         <SettingsRow
           label={proLoading ? 'Checking…' : isPro ? 'Pro is active' : 'Free plan'}
-          sub={isPro ? 'AI Coach, bank sync, investments & more are unlocked.' : 'Unlock AI Coach, automatic bank sync, investment & loan tracking, and more.'}
+          sub={isPro ? 'AI Coach, bank sync, investments & more are unlocked.' : 'Unlock AI Coach, automatic bank sync, investments, student loans & mortgages, and more.'}
         >
           {proLoading ? null : isPro ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"

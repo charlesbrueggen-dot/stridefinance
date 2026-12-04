@@ -12,7 +12,8 @@ import { useIsPro } from '../hooks/useIsPro'
 const PRO_PERKS = [
   'Automatic bank sync (Plaid)',
   'AI Coach with your real numbers',
-  'Investments, subscriptions & loan tracking',
+  'Investments & subscription tracking',
+  'Student loans, mortgages & auto loans, imported from your bank',
 ]
 
 const UpgradeContext = createContext({ openUpgrade: () => {}, isPro: false, proLoading: true })
