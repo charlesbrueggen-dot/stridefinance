@@ -186,7 +186,7 @@ export default function Analytics() {
 
   return (
     <div>
-      <PageHeader title="Analytics" subtitle="Full picture — manual entries + account transactions">
+      <PageHeader title="Analytics" subtitle="Where your money went">
         <button onClick={exportCSV} className="btn-secondary text-sm flex-shrink-0"><Download size={15} /> Export CSV</button>
       </PageHeader>
 

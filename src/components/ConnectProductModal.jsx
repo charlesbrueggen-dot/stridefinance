@@ -18,7 +18,7 @@ const COPY = {
     intro: 'Import your stocks, ETFs and funds from a brokerage or retirement account. They stay up to date automatically.',
     newLabel: 'Connect a different brokerage',
     newSub: 'Vanguard, Fidelity, Schwab, Robinhood and more',
-    demo: 'Demo mode — Plaid isn’t set up yet, so this imports sample holdings.',
+    demo: 'Demo mode. Plaid isn’t set up yet, so this imports sample holdings.',
     done: r => `Imported ${r?.holdings ?? 0} holding${r?.holdings === 1 ? '' : 's'}.`,
   },
   liabilities: {
@@ -26,7 +26,7 @@ const COPY = {
     intro: 'Import credit cards, student loans and mortgages with their balances, rates and minimum payments. They stay up to date automatically.',
     newLabel: 'Connect a different lender',
     newSub: 'Loan servicers like Nelnet or MOHELA, mortgage lenders and card issuers',
-    demo: 'Demo mode — Plaid isn’t set up yet, so this imports sample loans.',
+    demo: 'Demo mode. Plaid isn’t set up yet, so this imports sample loans.',
     done: r => `Imported ${r?.debts ?? 0} loan${r?.debts === 1 ? '' : 's'}${r?.added != null && r.added !== r.debts ? ` (${r.added} new)` : ''}.`,
   },
 }

@@ -38,12 +38,12 @@ export function categorySpendInsights(allExpenses, viewMonth, { minAvg = 20, thr
       insights.push({
         id: `cat-high-${cat}`, tone: 'warning',
         text: `${cat} is ${Math.round(pctDiff)}% above your 3-month average this month (${fmt(current)} vs ${fmt(avg)} avg).`,
-        starter: `My ${cat} spending is up ${Math.round(pctDiff)}% this month vs my usual average — what should I do about it?`,
+        starter: `My ${cat} spending is up ${Math.round(pctDiff)}% this month compared to my usual. What should I do about it?`,
       })
     } else if (pctDiff <= -thresholdPct) {
       insights.push({
         id: `cat-low-${cat}`, tone: 'positive',
-        text: `${cat} spending is ${Math.round(Math.abs(pctDiff))}% below your 3-month average this month — nice.`,
+        text: `${cat} spending is ${Math.round(Math.abs(pctDiff))}% below your 3-month average this month.`,
         starter: null,
       })
     }
@@ -95,12 +95,12 @@ export function savingsRateInsight(savingsPct) {
   const rate = parseFloat(savingsPct)
   if (Number.isNaN(rate)) return []
   if (rate >= 20) {
-    return [{ id: 'savings-healthy', tone: 'positive', text: `Savings rate is a healthy ${rate}% — keep it up.`, starter: null }]
+    return [{ id: 'savings-healthy', tone: 'positive', text: `You're saving ${rate}% of your income. That's a healthy rate.`, starter: null }]
   }
   if (rate < 10) {
     return [{
       id: 'savings-low', tone: 'warning',
-      text: `Savings rate is only ${rate}% right now — below the usual 20% target.`,
+      text: `You're saving ${rate}% of your income right now. A common target is 20%.`,
       starter: `My savings rate is ${rate}% — what's the fastest way to improve it?`,
     }]
   }

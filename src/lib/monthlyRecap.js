@@ -81,7 +81,7 @@ export function buildMonthlyRecap({ month, allIncome = [], allExpenses = [], bud
   const spentChange = pctChange(spent, prevSpent)
   if (spentChange != null && spentChange <= -5) highlights.push({ tone: 'positive', text: `You spent ${Math.abs(Math.round(spentChange))}% less than ${monthName(prev)}.` })
   if (spentChange != null && spentChange >= 10) highlights.push({ tone: 'warning', text: `Spending was up ${Math.round(spentChange)}% from ${monthName(prev)}.` })
-  if (savingsRate != null && savingsRate >= 20) highlights.push({ tone: 'positive', text: `You saved ${savingsRate}% of your income — above the 20% rule of thumb.` })
+  if (savingsRate != null && savingsRate >= 20) highlights.push({ tone: 'positive', text: `You saved ${savingsRate}% of your income, above the usual 20% target.` })
   if (savingsRate != null && savingsRate < 0) highlights.push({ tone: 'negative', text: `You spent ${fmt(Math.abs(net))} more than you earned.` })
   if (biggestDecrease && Math.abs(biggestDecrease.change) >= 25) highlights.push({ tone: 'positive', text: `${biggestDecrease.name} dropped by ${fmt(Math.abs(biggestDecrease.change))}.` })
   if (biggestIncrease && biggestIncrease.change >= 25) highlights.push({ tone: 'warning', text: `${biggestIncrease.name} rose by ${fmt(biggestIncrease.change)}.` })

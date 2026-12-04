@@ -128,7 +128,7 @@ export default function NetWorth() {
 
   return (
     <div>
-      <PageHeader title="Net Worth" subtitle="Total financial position including accounts & transactions">
+      <PageHeader title="Net Worth" subtitle="What you own minus what you owe">
         <button onClick={openAdd} className="btn-primary text-sm">+ Add Asset</button>
       </PageHeader>
 
@@ -215,7 +215,7 @@ export default function NetWorth() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {assets.length === 0 && (
           <div className="col-span-full card">
-            <EmptyState Icon={Package} title="No physical assets yet" sub="Add things you own — house, car, electronics — to complete your net worth.">
+            <EmptyState Icon={Package} title="No physical assets yet" sub="Add things you own, like a house or car, to complete your net worth.">
               <button onClick={openAdd} className="btn-primary">+ Add Asset</button>
             </EmptyState>
           </div>

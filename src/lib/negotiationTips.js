@@ -12,9 +12,9 @@ export function negotiationTips(sub) {
   if (priceRose) {
     tips.push(`Mention the price went from ${fmt(sub.previous_amount)} to ${fmt(sub.amount)} and ask if they can honor your old rate.`)
   }
-  tips.push('Ask specifically for the "retention" or "loyalty" team — they often have discounts regular support reps can\'t offer.')
+  tips.push('Ask for the "retention" or "loyalty" team. They often have discounts regular support can\'t offer.')
   tips.push("Say you're considering canceling and ask about a lower-tier plan or a promotional rate.")
-  tips.push('Mention how long you\'ve been a subscriber — tenure often qualifies you for a loyalty discount.')
+  tips.push('Mention how long you\'ve been a subscriber. Long-time customers often get a loyalty discount.')
   tips.push('Check whether paying annually instead of monthly works out cheaper, if you\'re confident you\'ll keep using it.')
   return tips
 }

@@ -290,9 +290,9 @@ export default function AICoach() {
 
   if (!isPro) return (
     <ProGate
-      feature="Stride AI Coach"
+      feature="Coach"
       Icon={Bot}
-      description="Get personalized financial advice powered by AI — analyzing your real spending, income, debts and goals to give you specific, actionable guidance. Every conversation is saved so you can pick up where you left off."
+      description="Ask questions about your money and get answers based on your actual spending, income, debts and goals. Your chats are saved so you can pick up where you left off."
       userId={user.id}
     />
   )
@@ -459,7 +459,7 @@ export default function AICoach() {
         {(limitReached || aiLeft <= LOW_ALLOWANCE) && (
           <p className="flex-shrink-0 text-xs text-muted mb-2 text-center">
             {limitReached
-              ? `You've used all ${AI_MONTHLY_MESSAGE_LIMIT} AI messages this month — they reset on the 1st.`
+              ? `You've used all ${AI_MONTHLY_MESSAGE_LIMIT} messages for this month. They reset on the 1st.`
               : `${aiLeft} of ${AI_MONTHLY_MESSAGE_LIMIT} AI messages left this month`}
           </p>
         )}

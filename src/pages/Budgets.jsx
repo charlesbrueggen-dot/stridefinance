@@ -119,7 +119,7 @@ export default function Budgets() {
     // already has a budget (the table's unique constraint would reject it anyway, but this
     // gives an immediate, specific message instead of a raw DB error).
     if (!editItem && budgetedKeys.has(`${form.category}|${form.subcategory}`)) {
-      setSaveError(`${form.subcategory} already has a budget — edit it instead of adding a new one.`)
+      setSaveError(`${form.subcategory} already has a budget. Edit that one instead.`)
       return
     }
 
@@ -171,7 +171,7 @@ export default function Budgets() {
       {monthIncome > 0 && (
         <div className="card p-4 mb-6 flex items-center justify-between flex-wrap gap-2">
           <div>
-            <p className="text-muted text-xs mb-0.5">Unassigned — give every dollar a job</p>
+            <p className="text-muted text-xs mb-0.5">Not yet budgeted</p>
             <p className="text-xs text-muted">{fmt(monthIncome)} income − {fmt(baseBudgeted)} budgeted {isCurrentMonth ? 'this month' : `in ${monthLabel(viewMonth)}`}</p>
           </div>
           <p className="text-xl font-black tnum" style={{ color: unassigned >= 0 ? 'var(--positive)' : 'var(--negative-strong)' }}>{fmt(unassigned)}</p>
@@ -261,7 +261,7 @@ export default function Budgets() {
                   style={{ width: 16, height: 16, accentColor: 'var(--positive)' }} />
                 <span className="text-sm text-primary">
                   <span className="font-semibold">Roll over unspent balance</span>
-                  <span className="text-muted"> — unspent (or overspent) amounts carry into next month</span>
+                  <span className="text-muted">. Whatever's left over (or overspent) carries into next month.</span>
                 </span>
               </label>
 

@@ -50,7 +50,7 @@ export default function Success() {
         <>
           <div className="flex justify-center mb-4 text-primary"><PartyPopper size={52} /></div>
           <h2 className="text-2xl font-black text-primary mb-2">You're Pro!</h2>
-          <p className="text-muted text-sm mb-8">Your Stride AI Coach is now unlocked.</p>
+          <p className="text-muted text-sm mb-8">Coach and the rest of Pro are ready to use.</p>
           <button onClick={() => navigate('/coach')} className="btn-primary px-8">
             Open AI Coach <ArrowRight size={16} />
           </button>
@@ -59,8 +59,8 @@ export default function Success() {
       {status === 'error' && (
         <>
           <div className="flex justify-center mb-4" style={{ color: 'var(--negative-strong)' }}><AlertTriangle size={52} /></div>
-          <h2 className="text-xl font-black text-primary mb-2">Something went wrong</h2>
-          <p className="text-muted text-sm mb-2">Your payment went through — contact support and we'll activate you manually.</p>
+          <h2 className="text-xl font-black text-primary mb-2">We couldn't turn on Pro yet</h2>
+          <p className="text-muted text-sm mb-2">Your payment went through. Contact support and we'll turn on Pro for you.</p>
           {errorDetail && (
             <p className="text-xs font-mono mb-6 px-4 py-2 rounded-lg"
               style={{ background: 'var(--negative-bg)', color: 'var(--negative)', border: '1px solid var(--negative)' }}>

@@ -86,7 +86,7 @@ export default function Goals() {
 
   return (
     <div>
-      <PageHeader title="Goals & Budgets" subtitle="Set savings targets and monthly spending limits">
+      <PageHeader title="Goals & Budgets" subtitle="What you're saving for and how much you spend">
         {tab === 'goals' && <button onClick={openAdd} className="btn-primary text-sm">+ New Goal</button>}
       </PageHeader>
 

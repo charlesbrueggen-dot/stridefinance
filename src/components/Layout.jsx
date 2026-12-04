@@ -249,8 +249,8 @@ export default function Layout({ dark, setDark, look, setLook }) {
               <div className="flex items-center gap-2.5 min-w-0">
                 <AlertTriangle size={18} style={{ color: 'var(--negative)' }} className="flex-shrink-0" />
                 <div className="min-w-0">
-                  <p className="font-bold text-sm" style={{ color: 'var(--negative)' }}>Couldn't load your accounts &amp; transactions</p>
-                  <p className="text-xs text-muted">Your data is safe — this is a connection problem. Try refreshing.</p>
+                  <p className="font-bold text-sm" style={{ color: 'var(--negative)' }}>We couldn't load your accounts and transactions</p>
+                  <p className="text-xs text-muted">Your data is safe. This is a connection problem, so try refreshing.</p>
                 </div>
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">

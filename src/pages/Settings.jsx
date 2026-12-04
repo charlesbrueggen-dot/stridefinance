@@ -283,8 +283,8 @@ export default function Settings() {
         </SettingsRow>
         <SettingsRow label="Style"
           sub={look === 'classic'
-            ? 'Classic — the original California-blue glass look (dark mode: black & emerald)'
-            : 'Clean — white cards and dark text (dark mode: black with white text)'}>
+            ? 'Classic: the original blue glass look'
+            : 'Clean: white cards and dark text, with a dark gray night mode'}>
           <div className="flex rounded-xl p-1" style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
             {[['modern', 'Clean'], ['classic', 'Classic']].map(([v, label]) => (
               <button key={v} onClick={() => setLook(v)}
@@ -422,7 +422,7 @@ export default function Settings() {
             <p className="font-black text-lg text-primary mb-3">Leave household?</p>
             <p className="text-muted text-sm mb-5">
               You'll stop sharing accounts, transactions, income, expenses, goals, and budgets with this household.
-              Your own data isn't deleted — it just goes back to being private.
+              Your own data stays. It just goes back to being private.
             </p>
             <div className="grid grid-cols-2 gap-3">
               <button onClick={() => setShowLeaveConfirm(false)} className="btn-secondary justify-center">Cancel</button>
@@ -435,7 +435,7 @@ export default function Settings() {
       <SettingsSection Icon={ShieldCheck} title="Stride Pro">
         <SettingsRow
           label={proLoading ? 'Checking…' : isPro ? 'Pro is active' : 'Free plan'}
-          sub={isPro ? 'AI Coach, bank sync, investments & more are unlocked.' : 'Unlock AI Coach, automatic bank sync, investments, student loans & mortgages, and more.'}
+          sub={isPro ? 'You have Coach, bank sync, investments and more.' : 'Adds Coach, automatic bank sync, investments, student loans, mortgages and more.'}
         >
           {proLoading ? null : isPro ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
@@ -445,7 +445,7 @@ export default function Settings() {
           ) : (
             <div className="flex flex-col items-end gap-2">
               <button onClick={handleUpgrade} disabled={upgrading} className="btn-primary text-sm">
-                {upgrading ? 'Redirecting…' : <><Zap size={14} /> Upgrade — $6.99/mo</>}
+                {upgrading ? 'Redirecting…' : <>Upgrade for $6.99/mo</>}
               </button>
               <button onClick={() => setShowProPasswordModal(true)} className="text-xs text-muted hover:text-primary underline">
                 Give Pro for free (testing)
@@ -508,7 +508,7 @@ export default function Settings() {
         <SettingsSection Icon={FlaskConical} title="Testing (remove before launch)">
           <SettingsRow
             label="Viewing as: Pro (test unlock)"
-            sub="Local preview only — your account isn't actually subscribed."
+            sub="Local preview only. Your account isn't subscribed."
           >
             <button onClick={disableForcedPro} className="btn-secondary text-sm">Turn off</button>
           </SettingsRow>

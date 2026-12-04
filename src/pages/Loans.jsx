@@ -114,7 +114,7 @@ export default function Loans() {
 
   return (
     <div>
-      <PageHeader title="Loans & Debts" subtitle="See every debt in one place and plan your way to zero">
+      <PageHeader title="Loans & Debts" subtitle="What you owe and the fastest way to pay it off">
         {tab !== 'people' && (
           <ProLock feature="Importing loans from your bank">
             <button onClick={() => setShowConnect(true)} className="btn-secondary text-sm">
@@ -207,7 +207,7 @@ function Overview({ open, cards, students, others, paidOff, totalDebt, totalMin,
       {lockedCard}
       <div className="card p-6">
         <EmptyState Icon={HandCoins} title={paidOff.length ? 'You have no open debts' : 'Add your debts to get a plan'}
-          sub={`${locked ? 'Credit cards, personal loans, medical bills' : 'Credit cards, student loans, car loans'} — add them once and Stride shows what each one really costs and the fastest way out.`}>
+          sub={`${locked ? 'Credit cards, personal loans, medical bills' : 'Credit cards, student loans, car loans'}. Add them once and we'll show what each one costs you and the fastest way to pay them off.`}>
           {/* Equal-width buttons: stacked on phones, one row of three on wider screens; import link underneath */}
           <div className="flex flex-col items-center w-full">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full max-w-[260px] sm:max-w-lg mx-auto">
@@ -216,7 +216,7 @@ function Overview({ open, cards, students, others, paidOff, totalDebt, totalMin,
             <button onClick={() => onAdd(otherKind)} className="btn-secondary text-sm justify-center w-full whitespace-nowrap"><Landmark size={14} /> Other loan</button>
           </div>
           <button onClick={onConnect} className="text-sm font-bold mt-3 inline-flex items-center gap-1.5" style={{ color: 'var(--accent)' }}>
-            Or import them from your bank or loan servicer → {locked && <ProBadge />}
+            Or import them from your bank or loan servicer {locked && <ProBadge />}
           </button>
           </div>
         </EmptyState>
@@ -259,12 +259,12 @@ function Overview({ open, cards, students, others, paidOff, totalDebt, totalMin,
           <div>
             <p className="font-black text-primary mb-1">At your minimum payments</p>
             {atMinimums.neverPaysOff ? (
-              <p className="text-sm" style={{ color: 'var(--negative)' }}>Some balances grow faster than their minimums — they'd never be paid off.</p>
+              <p className="text-sm" style={{ color: 'var(--negative)' }}>Some balances grow faster than their minimum payments, so they'd never be paid off.</p>
             ) : (
               <p className="text-sm text-primary">You'd be debt-free in <b>{monthYearLabel(atMinimums.debtFree)}</b> and pay <b style={{ color: 'var(--negative)' }}>{fmt(atMinimums.totalInterest)}</b> in interest.</p>
             )}
             {costliest && (
-              <p className="text-xs text-muted mt-3">Costing you the most: <b className="text-primary">{costliest.name}</b> — about {fmt(monthlyInterest(costliest.balance, costliest.apr))} of interest every month.</p>
+              <p className="text-xs text-muted mt-3">Costing you the most: <b className="text-primary">{costliest.name}</b>, about {fmt(monthlyInterest(costliest.balance, costliest.apr))} in interest every month.</p>
             )}
           </div>
           <button onClick={goPlan} className="btn-primary text-sm self-start"><Target size={14} /> Build a faster payoff plan</button>

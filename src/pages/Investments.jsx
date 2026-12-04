@@ -423,7 +423,7 @@ export default function Investments() {
   const lookupBadge = {
     loading:   <span className="text-xs font-medium inline-flex items-center gap-1 px-1.5 py-0.5 rounded" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}><RefreshCw size={11} className="animate-spin" /> looking…</span>,
     found:     <span className="text-xs font-medium inline-flex items-center gap-1 px-1.5 py-0.5 rounded" style={{ background: 'var(--positive-bg)', color: 'var(--positive)' }}><Check size={11} /> found</span>,
-    not_found: <span className="text-xs font-medium px-1.5 py-0.5 rounded" style={{ background: 'var(--negative-bg)', color: 'var(--negative)' }}>? not found — enter manually</span>,
+    not_found: <span className="text-xs font-medium px-1.5 py-0.5 rounded" style={{ background: 'var(--negative-bg)', color: 'var(--negative)' }}>Not found. Enter it by hand</span>,
   }[lookupStatus] || null
 
   // ─── Form fields by type ──────────────────────────────────────────────────
@@ -749,7 +749,7 @@ export default function Investments() {
     <ProGate
       feature="Investments"
       Icon={TrendingUp}
-      description="Track your full portfolio — stocks, ETFs, crypto, bonds, and mutual funds — with live price refresh and performance charts."
+      description="See your stocks, ETFs, crypto, bonds and funds together, with current prices and how they've performed."
       userId={user.id}
     />
   )
@@ -757,7 +757,7 @@ export default function Investments() {
   // ─── Main render ──────────────────────────────────────────────────────────
   return (
     <div>
-      <PageHeader title="Investments" subtitle="Track your portfolio across stocks, ETFs, crypto, bonds & funds">
+      <PageHeader title="Investments" subtitle="Your portfolio and how it's doing">
         {/* Wider screens: all three actions together in the header (wrapper hides on phones;
             .btn-secondary sets its own display, so `hidden` on the buttons wouldn't stick) */}
         <div className="hidden sm:flex items-center gap-2">

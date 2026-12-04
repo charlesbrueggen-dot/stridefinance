@@ -167,14 +167,14 @@ export default function Subscriptions() {
     <ProGate
       feature="Subscriptions"
       Icon={Repeat}
-      description="Automatically detect recurring charges like Netflix or Spotify, see what's renewing soon, and get a shortcut to cancel them."
+      description="We find recurring charges like Netflix or Spotify, show what's renewing soon, and link you to where you can cancel."
       userId={user.id}
     />
   )
 
   return (
     <div>
-      <PageHeader title="Subscriptions" subtitle="Recurring charges detected from your transactions">
+      <PageHeader title="Subscriptions" subtitle="What you pay for every month">
         {tab === 'subs' && <button onClick={openAdd} className="btn-primary text-sm px-4">+ Add</button>}
       </PageHeader>
 
@@ -322,7 +322,7 @@ export default function Subscriptions() {
             {showTips && (
               <div className="rounded-2xl p-4 mb-5 text-sm" style={{ background: 'var(--info-bg)', border: '1px solid var(--info)' }}>
                 <p className="text-xs font-bold mb-2" style={{ color: 'var(--info)' }}>
-                  We can't call {detailSub.name} for you — but here's a script:
+                  We can't call {detailSub.name} for you, but here's what to say:
                 </p>
                 <ul className="space-y-1.5 mb-3">
                   {negotiationTips(detailSub).map((tip, i) => (
@@ -333,7 +333,7 @@ export default function Subscriptions() {
                 </ul>
                 <Link to={`/coach?ask=${encodeURIComponent(negotiationCoachPrompt(detailSub))}`}
                   className="text-xs font-bold no-underline inline-block hover:opacity-80" style={{ color: 'var(--info)' }}>
-                  Ask AI Coach for a personalized script →
+                  Ask Coach for a script that fits your situation
                 </Link>
               </div>
             )}

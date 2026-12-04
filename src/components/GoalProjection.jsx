@@ -45,8 +45,8 @@ export default function GoalProjection({ goal }) {
         {result.reached
           ? (result.monthsToReach === 0
             ? "You've already hit this goal."
-            : `Projected to hit your goal in ${result.monthsToReach} month${result.monthsToReach !== 1 ? 's' : ''} — around ${reachDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}.`)
-          : "At this rate you won't reach this goal within 50 years — try a higher contribution."}
+            : `You'll hit your goal in about ${result.monthsToReach} month${result.monthsToReach !== 1 ? 's' : ''}, around ${reachDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}.`)
+          : "At this rate you won't reach this goal within 50 years. Try putting in more each month."}
       </p>
 
       {result.series.length > 1 && (

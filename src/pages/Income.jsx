@@ -137,7 +137,7 @@ export default function Income() {
 
   return (
     <div>
-      <PageHeader title="Income" subtitle="Track all your income streams — recurring and one-time">
+      <PageHeader title="Income" subtitle="Money coming in">
         <button onClick={openAdd} className="btn-primary text-sm">+ Add Income</button>
       </PageHeader>
 

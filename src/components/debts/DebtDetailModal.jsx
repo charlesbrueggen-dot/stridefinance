@@ -171,7 +171,7 @@ export default function DebtDetailModal({ debt, userId, onClose, onEdit, onChang
                   </div>
                   <Bar pct={util} color={TONE_COLOR[utilizationTone(util)]} marker={30} />
                   <p className="text-xs text-muted mt-2">
-                    {util < 10 ? 'Excellent — under 10% is ideal for your score.' : util < 30 ? 'Good — under the 30% guideline.' : `Above 30% can lower your score. Paying ${fmt(balance - debt.credit_limit * 0.3)} gets you under 30%.`}
+                    {util < 10 ? 'Excellent. Under 10% is ideal for your score.' : util < 30 ? 'Good. You\'re under the 30% guideline.' : `Above 30% can lower your score. Paying ${fmt(balance - debt.credit_limit * 0.3)} gets you under 30%.`}
                   </p>
                 </>
               )}
@@ -179,7 +179,7 @@ export default function DebtDetailModal({ debt, userId, onClose, onEdit, onChang
             <div className="card p-4">
               <p className="text-sm font-bold text-primary mb-1">Minimum-payment trap</p>
               {base.neverPaysOff ? (
-                <p className="text-sm" style={{ color: 'var(--negative)' }}><AlertTriangle size={14} className="inline mr-1" />The minimum doesn't cover the interest — this balance will never go down.</p>
+                <p className="text-sm" style={{ color: 'var(--negative)' }}><AlertTriangle size={14} className="inline mr-1" />The minimum doesn't cover the interest, so this balance will never go down.</p>
               ) : (
                 <p className="text-sm text-primary">
                   Paying only the minimum takes <b>{durationText(base.months)}</b> and costs <b style={{ color: 'var(--negative)' }}>{fmt(base.totalInterest)}</b> in interest.
@@ -206,7 +206,7 @@ export default function DebtDetailModal({ debt, userId, onClose, onEdit, onChang
               {original > 0 && <Row k="Original amount" v={fmt(original)} />}
               {paidPct != null && <div className="pt-1"><Bar pct={paidPct} color="var(--positive)" /><p className="text-xs text-muted mt-1">{paidPct.toFixed(0)}% paid off</p></div>}
               {accruingDuringPause && (
-                <p className="text-xs pt-1" style={{ color: 'var(--warning)' }}><AlertTriangle size={12} className="inline mr-1" />Interest keeps building while payments are paused — about {fmt(monthlyInterest(balance, apr))} a month.</p>
+                <p className="text-xs pt-1" style={{ color: 'var(--warning)' }}><AlertTriangle size={12} className="inline mr-1" />Interest keeps building while payments are paused, about {fmt(monthlyInterest(balance, apr))} a month.</p>
               )}
               {debt.repayment_plan === 'save' && (
                 <p className="text-xs pt-1" style={{ color: 'var(--warning)' }}>The SAVE plan has ended. Check studentaid.gov for the plan you've been moved to.</p>
@@ -222,14 +222,14 @@ export default function DebtDetailModal({ debt, userId, onClose, onEdit, onChang
                   </div>
                   <Bar pct={(qualifying / fTarget) * 100} color="var(--positive)" />
                   <p className="text-xs text-muted mt-2">
-                    {fRemaining === 0 ? 'You may be eligible to apply now.' : `${fRemaining} qualifying payments to go — about ${monthYearLabel(addMonthsTo(new Date(), fRemaining))} if you pay every month.`}
+                    {fRemaining === 0 ? 'You may be eligible to apply now.' : `${fRemaining} qualifying payments to go. That's about ${monthYearLabel(addMonthsTo(new Date(), fRemaining))} if you pay every month.`}
                   </p>
                   {plan.months != null && fRemaining > 0 && plan.months < fRemaining && (
-                    <p className="text-xs mt-1" style={{ color: 'var(--warning)' }}>At this payment you'd pay it off before forgiveness kicks in — extra payments may not help you here.</p>
+                    <p className="text-xs mt-1" style={{ color: 'var(--warning)' }}>At this payment you'd pay it off before forgiveness kicks in, so extra payments may not help.</p>
                   )}
                 </>
               ) : (
-                <p className="text-xs text-muted">Not enrolled in a forgiveness program. Public-service and nonprofit workers may qualify for PSLF — check studentaid.gov.</p>
+                <p className="text-xs text-muted">Not enrolled in a forgiveness program. Public-service and nonprofit workers may qualify for PSLF. See studentaid.gov.</p>
               )}
             </div>
           </div>
@@ -305,7 +305,7 @@ export default function DebtDetailModal({ debt, userId, onClose, onEdit, onChang
               {!debt._linkedAccount && (
                 <label className="flex items-start gap-2 text-xs text-primary cursor-pointer">
                   <input type="checkbox" checked={payForm.reduce} onChange={e => setPayForm(f => ({ ...f, reduce: e.target.checked }))} className="mt-0.5" />
-                  <span>Lower the balance by the principal part — about {fmt(principalPortion)} (the other {fmt(Math.min(payAmount, interestPortion))} is this month's interest).</span>
+                  <span>Lower the balance by the principal part, about {fmt(principalPortion)}. The other {fmt(Math.min(payAmount, interestPortion))} is this month's interest.</span>
                 </label>
               )}
               {isStudent && fTarget > 0 && (

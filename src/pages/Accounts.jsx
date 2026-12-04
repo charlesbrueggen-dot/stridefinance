@@ -424,7 +424,7 @@ export default function Accounts() {
 
   return (
     <div>
-      <PageHeader title="Accounts & Cards" subtitle="Connect your bank or track accounts manually" />
+      <PageHeader title="Accounts & Cards" subtitle="Your accounts in one place" />
 
       {/* Summary Bar */}
       {accounts.length > 0 && (
@@ -468,7 +468,7 @@ export default function Accounts() {
         <ProGate
           feature="Automatic Bank Sync"
           Icon={Link2}
-          description="Connect your real bank accounts automatically and let transactions sync and categorize themselves — no manual entry required."
+          description="Connect your bank and your transactions come in and get categorized on their own. No typing them in."
           userId={user.id}
         />
       )}
@@ -484,7 +484,7 @@ export default function Accounts() {
               </div>
               <div>
                 <p className="font-black text-primary">Connect Real Bank</p>
-                <p className="text-muted text-xs">Powered by Plaid · bank-level security</p>
+                <p className="text-muted text-xs">Secure connection through Plaid</p>
               </div>
             </div>
 
@@ -495,7 +495,7 @@ export default function Accounts() {
             {mockMode && (
               <div className="mb-4 p-3 rounded-xl text-xs font-medium flex items-start gap-1.5"
                 style={{ background: 'var(--info-bg)', border: '1px solid var(--info)', color: 'var(--info)' }}>
-                <FlaskConical size={14} className="flex-shrink-0 mt-0.5" /> Demo mode — Plaid credentials not configured yet, so connecting adds a sample bank with realistic test data.
+                <FlaskConical size={14} className="flex-shrink-0 mt-0.5" /> Demo mode. Plaid isn't set up yet, so connecting adds a sample bank with test data.
               </div>
             )}
 
@@ -865,8 +865,8 @@ export default function Accounts() {
           <div className="card p-4 mb-5">
             <p className="font-bold text-primary text-sm mb-1">Improve existing categorization</p>
             <p className="text-muted text-xs mb-3">
-              Re-checks transactions still categorized automatically against Stride's latest built-in
-              rules — fixes ones stuck in "Other" without touching anything you've manually corrected.
+              Runs your automatically categorized transactions through our latest rules. This fixes ones
+              stuck in "Other" and leaves anything you changed by hand alone.
             </p>
             <button onClick={handleRecategorize} disabled={recategorizing} className="btn-secondary w-full justify-center">
               {recategorizing ? <><RefreshCw size={15} className="animate-spin" /> Re-checking…</> : 'Re-check categorization'}
@@ -884,7 +884,7 @@ export default function Accounts() {
           {rules.length === 0 ? (
             <div className="card" style={{ border: '2px dashed var(--card-border)' }}>
               <EmptyState Icon={ListFilter} title="No rules yet"
-                sub="Create a rule to auto-categorize transactions whose description or merchant matches text you choose — e.g. always file 'Acme Corp' as a Utilities expense.">
+                sub="Rules file matching transactions for you. For example, always put 'Acme Corp' under Utilities.">
                 <button onClick={openAddRule} className="btn-primary">+ New Rule</button>
               </EmptyState>
             </div>

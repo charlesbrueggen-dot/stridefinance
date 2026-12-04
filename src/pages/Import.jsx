@@ -209,7 +209,7 @@ export default function Import() {
       setIncludeDuplicates(false)
       setStep(2)
     } catch (err) {
-      setPreviewError(err.message || 'Something went wrong building the preview.')
+      setPreviewError(err.message || "We couldn't read this file. Check that it's a CSV or Excel export and try again.")
     } finally {
       setPreviewLoading(false)
     }
@@ -380,7 +380,7 @@ export default function Import() {
       {step === 1 && (
         <div className="card p-6">
           <p className="font-bold text-primary mb-1">Step 2: Map Columns</p>
-          <p className="text-muted text-sm mb-4">{plural(rows.length, 'row')} detected. We've guessed the mapping below — check it before continuing.</p>
+          <p className="text-muted text-sm mb-4">{plural(rows.length, 'row')} detected. We've matched the columns below. Check them before you continue.</p>
 
           <div className="mb-4">
             <label className="label">Amount format in this file</label>
@@ -425,7 +425,7 @@ export default function Import() {
               {dateFormatChoice === 'auto' && (
                 <p className="text-xs text-muted mt-1">
                   {dateFormatResult.format
-                    ? `Detected: ${DATE_FORMAT_OPTIONS.find(o => o.value === dateFormatResult.format)?.label}${dateFormatResult.confidence < 1 ? ' (low confidence — verify below)' : ''}`
+                    ? `Detected: ${DATE_FORMAT_OPTIONS.find(o => o.value === dateFormatResult.format)?.label}${dateFormatResult.confidence < 1 ? ' (not sure, please check below)' : ''}`
                     : 'Could not detect a date format from this column'}
                 </p>
               )}
@@ -510,7 +510,7 @@ export default function Import() {
 
           <div className="text-sm text-muted mb-4 space-y-1">
             <p>{plural(parsedRows.length, 'transaction')} parsed{skippedCount > 0 ? ` · ${plural(skippedCount, 'row')} skipped (couldn't be parsed)` : ''}</p>
-            {duplicateCount > 0 && <p>{duplicateCount} look like duplicates of transactions you've already imported — these are skipped by default.</p>}
+            {duplicateCount > 0 && <p>{duplicateCount} look like transactions you've already imported, so we'll skip them.</p>}
             <p className="font-semibold text-primary">{importableCount} will be imported.</p>
           </div>
 
@@ -589,7 +589,7 @@ function ColumnSelect({ label, value, onChange, headers, badge }) {
         {badge && <span className="text-xs font-semibold inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded" style={{ background: badge.bg, color: badge.color }}>{badge.Icon && <badge.Icon size={11} />} {badge.label}</span>}
       </div>
       <select className="input-field" value={value ?? ''} onChange={e => onChange(e.target.value === '' ? null : +e.target.value)}>
-        <option value="">— Select column —</option>
+        <option value="">Choose a column</option>
         {headers.map((h, i) => <option key={i} value={i}>{h || `Column ${i + 1}`}</option>)}
       </select>
     </div>

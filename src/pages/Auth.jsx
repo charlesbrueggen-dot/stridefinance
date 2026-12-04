@@ -36,7 +36,7 @@ export default function Auth() {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
       })
-      if (error && /rate|limit|seconds/i.test(error.message)) setError('Too many requests — please wait a minute and try again.')
+      if (error && /rate|limit|seconds/i.test(error.message)) setError('Too many attempts. Wait a minute, then try again.')
       else if (error) setError(error.message)
       else setMessage(`If an account exists for ${email}, a reset link is on its way. Check your inbox (and spam folder).`)
       setLoading(false)
@@ -57,7 +57,7 @@ export default function Auth() {
       })
       if (error) setError(error.message)
       else {
-        setMessage('Check your email for a confirmation link!')
+        setMessage('Check your email for a confirmation link.')
         setNeedsConfirmation(true)
       }
     }
@@ -74,7 +74,7 @@ export default function Auth() {
       options: { emailRedirectTo: window.location.origin },
     })
     if (error) setError(error.message)
-    else setMessage('Confirmation email resent — check your inbox.')
+    else setMessage('We sent the confirmation email again. Check your inbox.')
     setResending(false)
   }
 

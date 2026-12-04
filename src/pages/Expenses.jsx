@@ -215,7 +215,7 @@ export default function Expenses() {
 
   return (
     <div>
-      <PageHeader title="Expenses" subtitle="All spending — manual entries & account transactions">
+      <PageHeader title="Expenses" subtitle="Everything you've spent">
         <button onClick={openAdd} className="btn-primary text-sm">+ Add Expense</button>
       </PageHeader>
 

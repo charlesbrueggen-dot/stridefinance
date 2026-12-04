@@ -102,7 +102,7 @@ export default function FreeInsightCard({ userId, rows }) {
           ))}
         </div>
         <button onClick={() => openUpgrade('More AI insights')} className="btn-primary w-full justify-center mt-3 text-sm">
-          <Lock size={14} /> Unlock with Pro
+          See more with Pro
         </button>
       </div>
     </div>

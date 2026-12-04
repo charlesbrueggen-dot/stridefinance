@@ -2,14 +2,14 @@
 // Shared paywall screen for Pro-only features. Identical behavior to the old
 // per-page copies (POST /api/checkout → Stripe redirect), single styled version.
 import { useState } from 'react'
-import { Zap, Check } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { startProCheckout, PRO_PRICE_LABEL } from '../lib/checkout'
 
 const PRO_PERKS = [
   'AI Coach with your real numbers',
-  'Automatic bank sync (Plaid)',
-  'Investments & subscription tracking',
-  'Student loans, mortgages & auto loans, imported from your bank',
+  'Automatic bank sync',
+  'Investment and subscription tracking',
+  'Student loans, mortgages and auto loans, imported from your bank',
 ]
 
 export default function ProGate({ feature, Icon, description, userId }) {
@@ -30,7 +30,7 @@ export default function ProGate({ feature, Icon, description, userId }) {
         <h2 className="text-2xl font-black text-primary mb-2">{feature}</h2>
         <p className="text-muted text-sm mb-5">{description}</p>
 
-        <div className="text-left rounded-2xl p-4 mb-6" style={{ background: 'var(--input-bg)', border: '1px solid var(--card-border)' }}>
+        <div className="text-left py-2 mb-6" style={{ borderTop: '1px solid var(--card-border)', borderBottom: '1px solid var(--card-border)' }}>
           {PRO_PERKS.map(perk => (
             <div key={perk} className="flex items-center gap-2 py-1.5">
               <Check size={16} style={{ color: 'var(--accent-text)' }} className="flex-shrink-0" />
@@ -40,7 +40,7 @@ export default function ProGate({ feature, Icon, description, userId }) {
         </div>
 
         <button onClick={handleUpgrade} disabled={upgrading} className="btn-primary w-full justify-center py-3">
-          {upgrading ? 'Redirecting…' : <><Zap size={16} /> Upgrade to Pro — {PRO_PRICE_LABEL}/mo</>}
+          {upgrading ? 'Redirecting…' : <>Upgrade to Pro for {PRO_PRICE_LABEL}/mo</>}
         </button>
         <p className="text-xs text-muted mt-3">Cancel anytime.</p>
       </div>

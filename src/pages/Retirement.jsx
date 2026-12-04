@@ -268,7 +268,7 @@ export default function Retirement() {
 
   return (
     <div>
-      <PageHeader title="Retirement Planner" subtitle="Will you have enough? All amounts are in today's dollars.">
+      <PageHeader title="Retirement Planner" subtitle="Whether you're on track to retire. Amounts are in today's dollars.">
         {saveState && <span className="text-xs text-muted">{saveState}</span>}
         <button onClick={() => apply({ ...DEFAULT_RETIREMENT_INPUTS, scenarios: inputs.scenarios })} className="btn-secondary text-sm"><RotateCcw size={14} /> Reset</button>
       </PageHeader>

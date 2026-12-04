@@ -119,7 +119,7 @@ export default function DebtFormModal({ userId, debt, defaultKind = 'credit_card
           {isCard && cardAccounts.length > 0 && (
             <Field label="Link to a card in Accounts (optional)" hint="Linked cards use that account's balance automatically, so you never update it twice.">
               <select className="input-field" value={form.account_id} onChange={e => set('account_id', e.target.value)}>
-                <option value="">Not linked — I'll enter the balance</option>
+                <option value="">Not linked, I'll enter the balance</option>
                 {cardAccounts.map(a => <option key={a.id} value={a.id}>{a.name}{a.institution ? ` · ${a.institution}` : ''}</option>)}
               </select>
             </Field>

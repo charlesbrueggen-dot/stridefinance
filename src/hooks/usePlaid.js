@@ -108,7 +108,7 @@ export function usePlaid(userId) {
         // No Plaid credentials yet → backend substitutes sample item data
         await enroll({ mode: 'exchange' })
       } else {
-        if (!plaidLoaded || !linkToken) throw new Error('Plaid Link is not ready yet — try again in a moment.')
+        if (!plaidLoaded || !linkToken) throw new Error("The bank connection isn't ready yet. Try again in a moment.")
         const result = await openLink(linkToken)
         if (result) {
           await enroll({
@@ -186,7 +186,7 @@ export function usePlaid(userId) {
         body:    JSON.stringify({ userId, itemId }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to disconnect')
+      if (!res.ok) throw new Error(data.error || "We couldn't disconnect this bank. Try again in a moment.")
       await loadItems()
     } catch (err) {
       setError(err.message || 'Failed to disconnect bank')

@@ -40,7 +40,7 @@ export default function ProLock({ feature, children, className = '', badge = 'co
   }
 
   return (
-    <div className={`pro-lock ${className}`} data-tip="Upgrade to Pro to unlock"
+    <div className={`pro-lock ${className}`} data-tip="Part of Pro"
       onClickCapture={intercept} onKeyDownCapture={onKeyDownCapture}>
       <div className="pro-lock-content">{children}</div>
       {badge === 'corner' && <ProBadge className="pro-lock-badge" />}

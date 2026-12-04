@@ -94,7 +94,7 @@ export default function MonthlyRecap({ recap, storageKey }) {
         <div>
           <p className="text-xs font-bold text-muted mb-2">Highlights</p>
           {recap.highlights.length === 0 ? (
-            <p className="text-sm text-muted">A steady month — nothing unusual stood out.</p>
+            <p className="text-sm text-muted">A steady month. Nothing unusual stood out.</p>
           ) : recap.highlights.slice(0, 5).map((h, i) => {
             const Icon = TONE_ICON[h.tone]
             return (
