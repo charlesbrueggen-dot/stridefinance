@@ -4,6 +4,7 @@ import {
   Trash2, Clock, DollarSign, X, Wallet, LineChart as LineChartIcon,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { notifyDataChanged } from '../lib/dataEvents'
 import { useAuth } from '../App'
 import { fmtCurrency as fmt } from '../lib/format'
 import Budgets from './Budgets'
@@ -57,7 +58,7 @@ export default function Goals() {
     setSaving(true)
     const payload = { title: form.title.trim(), target_amount: parseFloat(form.target_amount), current_amount: 0, target_date: form.target_date, category: form.category, priority: form.priority, user_id: user.id }
     await supabase.from('goals').insert(payload)
-    setSaving(false); setShowModal(false); load()
+    setSaving(false); setShowModal(false); load(); notifyDataChanged()
   }
 
   const handleDelete = async id => {
@@ -72,7 +73,7 @@ export default function Goals() {
     const delta = mode === 'remove' ? -amt : amt
     const newAmt = Math.max(0, (goal.current_amount || 0) + delta)
     await supabase.from('goals').update({ current_amount: newAmt }).eq('id', goalId).eq('user_id', user.id)
-    setShowProgress(null); setProgressAmt(''); load()
+    setShowProgress(null); setProgressAmt(''); load(); notifyDataChanged()
   }
 
   const daysLeft = date => {

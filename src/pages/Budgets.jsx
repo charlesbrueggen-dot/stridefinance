@@ -4,6 +4,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Wallet, Plus, Pencil, Trash2, X, AlertTriangle, CheckCircle2, Repeat } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { notifyDataChanged } from '../lib/dataEvents'
 import { useAuth } from '../App'
 import { useTransactions } from '../hooks/useTransactions'
 import { fmtCurrency as fmt } from '../lib/format'
@@ -137,6 +138,7 @@ export default function Budgets() {
     if (error) { setSaveError(error.message); return }
     setShowModal(false)
     load()
+    notifyDataChanged()
   }
 
   const handleDelete = async id => {

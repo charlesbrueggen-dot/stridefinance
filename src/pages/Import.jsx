@@ -6,6 +6,7 @@ import {
 // which made the preview/import steps crash ("supabase is not defined").
 import { supabase, authHeader } from '../lib/supabase'
 import { recordImport } from '../hooks/useLastImport'
+import { notifyDataChanged } from '../lib/dataEvents'
 import { useProLocked } from '../components/ProLock'
 import { useUpgrade } from '../components/UpgradeModal'
 import { useAuth } from '../App'
@@ -323,6 +324,7 @@ export default function Import() {
     setImporting(false)
     if (failed) return
     await recordImport(user.id, inserted) // Phase 5: remember the last successful import
+    notifyDataChanged() // Phase 6: lets the celebrator notice a first import
     setDoneCount(inserted)
     setStep(3)
     reloadTxns()

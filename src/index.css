@@ -558,6 +558,38 @@ input[type="range"] {
   .pro-lock[data-tip]:hover::after { opacity: 1; transform: translate(-50%, 0); }
 }
 
+/* ── Milestone celebration toast (src/components/MilestoneCelebrator.jsx) ── */
+.milestone-toast-wrap {
+  position: fixed; left: 0; right: 0; z-index: 60; display: flex; justify-content: center;
+  padding: 0 12px; pointer-events: none;
+  bottom: calc(84px + env(safe-area-inset-bottom)); /* sits above the mobile bottom nav */
+}
+@media (min-width: 1024px) { .milestone-toast-wrap { bottom: 24px; padding-left: 16rem; } }
+.milestone-toast {
+  position: relative; pointer-events: auto; width: 100%; max-width: 420px;
+  display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 16px;
+  background: var(--modal-bg); border: 1px solid var(--card-border); border-radius: 18px;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.22);
+  animation: milestone-in 0.35s cubic-bezier(0.32, 1.2, 0.5, 1);
+}
+.milestone-emoji { font-size: 28px; line-height: 1; flex-shrink: 0; }
+@keyframes milestone-in { from { opacity: 0; transform: translateY(16px) scale(0.96); } to { opacity: 1; transform: none; } }
+/* Light confetti: 14 small pieces burst once from behind the emoji, then fade. */
+.milestone-confetti { position: absolute; left: 30px; top: 50%; width: 0; height: 0; pointer-events: none; }
+.milestone-confetti span {
+  position: absolute; width: 6px; height: 9px; border-radius: 2px; opacity: 0;
+  animation: milestone-confetti 1.1s ease-out forwards;
+  --angle: calc(var(--i) * 25.7deg);
+}
+@keyframes milestone-confetti {
+  0%   { opacity: 1; transform: rotate(var(--angle)) translateY(0) rotate(0deg); }
+  100% { opacity: 0; transform: rotate(var(--angle)) translateY(-70px) rotate(220deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .milestone-toast { animation: none; }
+  .milestone-confetti { display: none; }
+}
+
 /* Locked "more insights" teasers (src/components/FreeInsightCard.jsx) */
 .free-insight-blur { filter: blur(4px); user-select: none; pointer-events: none; }
 
