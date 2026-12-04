@@ -124,6 +124,21 @@ export default function App() {
 
   useEffect(() => { setSentryUser(user?.id) }, [user?.id])
 
+  // "Last seen" for the daily Plaid clean-up (api/plaid/cleanup.js), which
+  // disconnects banks of people who haven't opened the app in 30+ days.
+  // Written at most once a day per device to keep database writes tiny.
+  useEffect(() => {
+    if (!user?.id) return
+    const key = `stride-last-seen-${user.id}`
+    const today = new Date().toISOString().slice(0, 10)
+    try { if (localStorage.getItem(key) === today) return } catch { /* private mode */ }
+    supabase.from('user_preferences')
+      .upsert({ user_id: user.id, last_seen_at: new Date().toISOString() }, { onConflict: 'user_id' })
+      .then(({ error }) => {
+        if (!error) { try { localStorage.setItem(key, today) } catch { /* private mode */ } }
+      })
+  }, [user?.id])
+
   // Warm every page chunk once the browser is idle after first paint, so
   // switching pages later is instant instead of showing a loading flash.
   // Doesn't compete with the initial load: waits for idle time (or 2.5s on

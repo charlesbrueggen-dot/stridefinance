@@ -17,45 +17,13 @@ import { bucketMonthlyTotals, computeSavingsRate } from '../lib/savingsRate'
 import { useDarkMode } from '../hooks/useDarkMode'
 import { useIsPro } from '../hooks/useIsPro'
 import { DEBT_KINDS, minPaymentOf } from '../lib/debtPayoff'
+import { AI_MONTHLY_MESSAGE_LIMIT, buildCoachSummary } from '../lib/aiCoach'
 
 const SAVINGS_RATE_MONTHS = 6
-const MODEL = 'claude-haiku-4-5-20251001'
-const HISTORY_SENT = 30 // most recent messages sent to the model per request
+const HISTORY_SENT = 20 // most recent messages sent per request (the server caps this too)
+const LOW_ALLOWANCE = 10 // show the "messages left" counter from this many down
 
-const SYSTEM_PROMPT = (d) => `You are Stride Coach, a sharp and supportive personal finance coach built into the Stride Finance app. You have a warm but direct style — you don't sugarcoat, but you're always encouraging.
-
-Today is ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}.
-
-Here is the user's current financial data from their Stride dashboard:
-
-INCOME:
-- Total Income: ${fmt(d.totalIncome)}
-- Sources: ${d.income.slice(0, 25).map(i => `${i.source}: ${fmt(i.amount)} (${i.frequency || 'one-time'})`).join(', ') || 'None yet'}
-
-EXPENSES:
-- Total Expenses: ${fmt(d.totalExpenses)}
-- This Month: ${fmt(d.monthExpenses)}
-- By Category: ${d.expensesByCategory.map(([cat, amt]) => `${cat}: ${fmt(amt)}`).join(', ') || 'None yet'}
-- This month's top spending: ${d.monthTop.map(([cat, amt]) => `${cat}: ${fmt(amt)}`).join(', ') || 'None yet'}
-
-SAVINGS RATE (avg. over the last ${SAVINGS_RATE_MONTHS} months): ${d.savingsRate}%
-SURPLUS/DEFICIT: ${d.surplus >= 0 ? '+' : ''}${fmt(d.surplus)}
-
-GOALS: ${d.goals.map(g => `${g.title || g.name} (target: ${fmt(g.target_amount)}, saved: ${fmt(g.current_amount)}${g.target_date ? `, by ${g.target_date}` : ''})`).join(', ') || 'No goals set yet'}
-
-DEBTS: ${d.debts.map(x => `${x.name} — ${DEBT_KINDS[x.kind]?.label || x.kind}, balance ${fmt(x.balance)}, ${x.apr}% APR, minimum ${fmt(minPaymentOf(x))}/mo`).join('; ') || 'None recorded'}
-
-PERSONAL IOUs: ${d.loans.length} active (money lent to or borrowed from people)
-
-Guidelines:
-- Reference their ACTUAL numbers when giving advice — be specific, not generic
-- Keep responses concise (2-4 short paragraphs max unless they ask for detail)
-- Use plain language, no jargon
-- If they haven't entered much data yet, encourage them to add it so you can give better advice
-- You can suggest they navigate to specific pages in the app (Income, Expenses, Goals & Budgets, Loans & Debts, Retirement, etc.)
-- Never make up financial data — only use what's provided above
-- Format numbers in USD when referencing amounts
-- You are not a licensed financial advisor; for big decisions (investments, taxes, legal) suggest checking with a professional`
+// The coach's system prompt is built on the server: see buildCoachSystemPrompt in src/lib/aiCoach.js.
 
 const WELCOME = "Hey! I'm your Stride Coach 👋 I've pulled up your financial data and I'm ready to help. Ask me anything — analyzing your spending, planning for a goal, paying down debt, or figuring out how to save more. What's on your mind?"
 
@@ -110,7 +78,7 @@ export default function AICoach() {
   const [params] = useSearchParams()
   const { isPro, proLoading } = useIsPro(user.id)
   const dark = useDarkMode()
-  const { expenseTxns, incomeTxns } = useTransactions()
+  const { expenseTxns, incomeTxns, accounts } = useTransactions()
 
   const [conversations, setConversations] = useState([])
   const [convLoading, setConvLoading] = useState(true)
@@ -126,6 +94,10 @@ export default function AICoach() {
   const [renamingId, setRenamingId] = useState(null)
   const [renameText, setRenameText] = useState('')
   const [deletingId, setDeletingId] = useState(null)
+  // AI messages used this month (the server enforces the limit; this is for display)
+  const [aiUsed, setAiUsed] = useState(0)
+  const aiLeft = Math.max(0, AI_MONTHLY_MESSAGE_LIMIT - aiUsed)
+  const limitReached = aiLeft === 0
   const bottomRef = useRef(null)
   const inputRef = useRef(null)
   // Mirrors activeId synchronously, so the ?c= URL effect below never reloads the chat
@@ -154,6 +126,12 @@ export default function AICoach() {
     setConvLoading(false)
   }
   useEffect(() => { loadConversations() }, [user.id])
+
+  useEffect(() => {
+    const month = new Date().toISOString().slice(0, 7) // UTC month, same as the server
+    supabase.from('ai_usage').select('count').eq('user_id', user.id).eq('month', month).maybeSingle()
+      .then(({ data }) => setAiUsed(data?.count || 0))
+  }, [user.id])
 
   // Open ?c=<id> if present
   useEffect(() => {
@@ -218,34 +196,33 @@ export default function AICoach() {
       ]
 
       const totalIncome = allIncome.reduce((s, i) => s + parseFloat(i.amount), 0)
-      const totalExpenses = allExpenses.reduce((s, e) => s + parseFloat(e.amount), 0)
       const thisMonth = new Date().toISOString().slice(0, 7)
-      const monthRows = allExpenses.filter(e => e.date?.slice(0, 7) === thisMonth)
-      const monthExpenses = monthRows.reduce((s, e) => s + parseFloat(e.amount), 0)
-
-      const catMap = {}
-      allExpenses.forEach(e => { catMap[e.category] = (catMap[e.category] || 0) + parseFloat(e.amount) })
-      const monthMap = {}
-      monthRows.forEach(e => { const k = e.subcategory || e.category; monthMap[k] = (monthMap[k] || 0) + parseFloat(e.amount) })
+      const monthExpenses = allExpenses
+        .filter(e => e.date?.slice(0, 7) === thisMonth)
+        .reduce((s, e) => s + parseFloat(e.amount), 0)
 
       const monthlyTotals = bucketMonthlyTotals(allIncome, allExpenses, SAVINGS_RATE_MONTHS)
       const { rate: savingsRate } = computeSavingsRate(monthlyTotals)
 
       setFinancialData({
-        income: allIncome, goals: goals || [], loans: loans || [], debts: debts || [],
-        totalIncome, totalExpenses, monthExpenses, savingsRate, surplus: totalIncome - totalExpenses,
-        expensesByCategory: Object.entries(catMap).sort((a, b) => b[1] - a[1]),
-        monthTop: Object.entries(monthMap).sort((a, b) => b[1] - a[1]).slice(0, 6),
+        totalIncome, monthExpenses, savingsRate,
+        // What the coach actually sees: monthly totals, balances, goals, debts —
+        // never raw transaction lists (keeps every AI message cheap).
+        summary: buildCoachSummary({
+          income: allIncome, expenses: allExpenses, accounts, goals, debts,
+          iouCount: (loans || []).length, savingsRate,
+          debtLabel: kind => DEBT_KINDS[kind]?.label || kind, minPaymentOf,
+        }),
       })
       setDataLoading(false)
     }
     loadData()
-  }, [user.id, incomeTxns, expenseTxns])
+  }, [user.id, incomeTxns, expenseTxns, accounts])
 
   // ── Send ─────────────────────────────────────────────────────────────────
   const sendMessage = async (preset) => {
     const text = (preset ?? input).trim()
-    if (!text || sending || !financialData) return
+    if (!text || sending || !financialData || limitReached) return
 
     const userMsg = { role: 'user', content: text }
     const history = [...messages.filter(m => !m.error), userMsg]
@@ -267,30 +244,24 @@ export default function AICoach() {
       }
       await supabase.from('coach_messages').insert({ user_id: user.id, conversation_id: convId, role: 'user', content: text })
 
-      // Prompt caching on the system prompt and the latest turn (see Anthropic docs);
-      // only the most recent messages are sent to keep long chats affordable.
+      // Only the most recent messages are sent to keep long chats affordable.
+      // Model, prompt and limits are set on the server (api/chat.js).
       const outgoing = history.slice(-HISTORY_SENT).map(m => ({ role: m.role, content: m.content }))
-      while (outgoing.length && outgoing[0].role !== 'user') outgoing.shift()
-      const last = outgoing[outgoing.length - 1]
-      outgoing[outgoing.length - 1] = { ...last, content: [{ type: 'text', text: last.content, cache_control: { type: 'ephemeral' } }] }
 
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-        body: JSON.stringify({
-          userId: user.id,
-          model: MODEL,
-          max_tokens: 1024,
-          system: [{ type: 'text', text: SYSTEM_PROMPT(financialData), cache_control: { type: 'ephemeral' } }],
-          messages: outgoing,
-        }),
+        body: JSON.stringify({ userId: user.id, summary: financialData.summary, messages: outgoing }),
       })
-      if (!response.ok) {
-        const err = await response.json().catch(() => ({}))
-        throw new Error(err.error?.message || `Server error ${response.status}`)
+      const data = await response.json().catch(() => ({}))
+      if (data.usage) setAiUsed(data.usage.used)
+      if (data.limitReached) {
+        // Friendly note, not an error; it isn't saved to the chat history
+        setMessages(prev => [...prev, { role: 'assistant', content: data.error?.message, error: true, friendly: true }])
+        return
       }
-      const data = await response.json()
-      const reply = data.content?.find(b => b.type === 'text')?.text || 'Sorry, I could not generate a response.'
+      if (!response.ok) throw new Error(data.error?.message || `Server error ${response.status}`)
+      const reply = data.reply || 'Sorry, I could not generate a response.'
       setMessages(prev => [...prev, { role: 'assistant', content: reply }])
       await supabase.from('coach_messages').insert({ user_id: user.id, conversation_id: convId, role: 'assistant', content: reply })
       const now = new Date().toISOString()
@@ -458,7 +429,7 @@ export default function AICoach() {
           {messages.map((msg, i) => (
             <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[85%] px-4 py-3 text-sm leading-relaxed ${msg.role === 'user' ? 'bubble-user' : 'bubble-coach'}`}>
-                {msg.role === 'user' ? <span style={{ whiteSpace: 'pre-wrap' }}>{msg.content}</span> : <RichText text={msg.content} />}
+                {msg.role === 'user' ? <span style={{ whiteSpace: 'pre-wrap' }}>{msg.content}</span> : <RichText text={msg.friendly ? `🌱 ${msg.content}` : msg.content} />}
               </div>
             </div>
           ))}
@@ -488,6 +459,14 @@ export default function AICoach() {
           ))}
         </div>
 
+        {(limitReached || aiLeft <= LOW_ALLOWANCE) && (
+          <p className="flex-shrink-0 text-xs text-muted mb-2 text-center">
+            {limitReached
+              ? `You've used all ${AI_MONTHLY_MESSAGE_LIMIT} AI messages this month — they reset on the 1st.`
+              : `${aiLeft} of ${AI_MONTHLY_MESSAGE_LIMIT} AI messages left this month`}
+          </p>
+        )}
+
         <div className="flex-shrink-0 flex gap-2">
           <textarea
             ref={inputRef}
@@ -495,12 +474,12 @@ export default function AICoach() {
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={handleKey}
-            placeholder="Ask your coach anything…"
-            disabled={sending}
+            placeholder={limitReached ? 'Your AI messages reset on the 1st' : 'Ask your coach anything…'}
+            disabled={sending || limitReached}
             className="input-field resize-none"
             style={{ minHeight: '44px', maxHeight: '120px', lineHeight: '1.5', paddingTop: '10px' }}
           />
-          <button onClick={() => sendMessage()} disabled={sending || !input.trim()} className="btn-primary px-4 flex-shrink-0" style={{ alignSelf: 'flex-end', height: '44px' }}>
+          <button onClick={() => sendMessage()} disabled={sending || limitReached || !input.trim()} className="btn-primary px-4 flex-shrink-0" style={{ alignSelf: 'flex-end', height: '44px' }}>
             <ArrowUp size={18} />
           </button>
         </div>

@@ -28,6 +28,7 @@ const SECTORS = ['Technology','Healthcare','Finance','Energy','Consumer','Real E
 import ProGate from '../components/ProGate'
 import { PageHeader, StatCard, EmptyState, PageSkeleton, SegTabs } from '../components/ui'
 import { useIsPro } from '../hooks/useIsPro'
+import ConnectProductModal from '../components/ConnectProductModal'
 
 // ─── Offline ticker hints (Stocks + ETFs) ─────────────────────────────────────
 const TICKER_HINTS = {
@@ -108,6 +109,7 @@ export default function Investments() {
   const [refreshing, setRefreshing]   = useState(false)
   const [refreshError, setRefreshError] = useState('')
   const [lookupStatus, setLookupStatus] = useState('') // '' | 'loading' | 'found' | 'not_found'
+  const [showConnect, setShowConnect] = useState(false) // "Connect brokerage" (Plaid Investments)
 
   const { isPro, proLoading } = useIsPro(user.id)
   const dark = useDarkMode()
@@ -803,8 +805,15 @@ export default function Investments() {
         <button onClick={refreshPrices} disabled={refreshing} className="btn-secondary text-sm">
           <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} /> {refreshing ? 'Refreshing…' : `Refresh Prices (${refreshableCount})`}
         </button>
+        <button onClick={() => setShowConnect(true)} className="btn-secondary text-sm">
+          <Landmark size={15} /> Connect brokerage
+        </button>
         <button onClick={openAdd} className="btn-primary text-sm">+ Add Investment</button>
       </PageHeader>
+      {showConnect && (
+        <ConnectProductModal userId={user.id} product="investments"
+          onClose={() => setShowConnect(false)} onImported={load} />
+      )}
       {manualCount > 0 && (
         <p className="text-xs text-muted mb-2 mt-1 flex items-center gap-1">
           <Info size={12} /> {manualCount} holding{manualCount !== 1 ? 's' : ''} (crypto / bonds / mutual funds) require manual price updates.
@@ -848,7 +857,10 @@ export default function Investments() {
         </div>
         {investments.length === 0 ? (
           <EmptyState Icon={BarChart3} title="No Investments Yet" sub="Add your first investment to start tracking performance.">
-            <button onClick={openAdd} className="btn-primary">+ Add Your First Investment</button>
+            <div className="flex flex-wrap gap-2 justify-center">
+              <button onClick={openAdd} className="btn-primary">+ Add Your First Investment</button>
+              <button onClick={() => setShowConnect(true)} className="btn-secondary"><Landmark size={15} /> Connect brokerage</button>
+            </div>
           </EmptyState>
         ) : (
           <div>{consolidatedInvestments.map(renderRow)}</div>

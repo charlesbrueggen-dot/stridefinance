@@ -4,9 +4,11 @@
     { "source": "/(.*)", "destination": "/" }
   ],
   "crons": [
-    { "path": "/api/weekly-recap", "schedule": "0 14 * * 0" }
+    { "path": "/api/weekly-recap", "schedule": "0 14 * * 0" },
+    { "path": "/api/plaid/cleanup", "schedule": "0 9 * * *" }
   ],
   "functions": {
-    "api/weekly-recap.js": { "maxDuration": 60 }
+    "api/weekly-recap.js": { "maxDuration": 60 },
+    "api/plaid/cleanup.js": { "maxDuration": 60 }
   }
 }

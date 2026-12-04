@@ -21,6 +21,7 @@ import {
 import ProGate from '../components/ProGate'
 import { PageHeader, StatCard, EmptyState, PageSkeleton, SegTabs } from '../components/ui'
 import { useIsPro } from '../hooks/useIsPro'
+import ConnectProductModal from '../components/ConnectProductModal'
 import DebtFormModal from '../components/debts/DebtFormModal'
 import DebtDetailModal from '../components/debts/DebtDetailModal'
 import PayoffPlanner from '../components/debts/PayoffPlanner'
@@ -49,6 +50,7 @@ export default function Loans() {
   const [formFor, setFormFor] = useState(null)   // { debt?, kind }
   const [detailId, setDetailId] = useState(null)
   const [showIouModal, setShowIouModal] = useState(false)
+  const [showConnect, setShowConnect] = useState(false) // "Connect loans" (Plaid Liabilities)
 
   const load = async () => {
     const [{ data: d }, { data: l }] = await Promise.all([
@@ -105,8 +107,17 @@ export default function Loans() {
   return (
     <div>
       <PageHeader title="Loans & Debts" subtitle="See every debt in one place and plan your way to zero">
+        {tab !== 'people' && (
+          <button onClick={() => setShowConnect(true)} className="btn-secondary text-sm">
+            <Landmark size={15} /> Connect loans
+          </button>
+        )}
         {addButton}
       </PageHeader>
+      {showConnect && (
+        <ConnectProductModal userId={user.id} product="liabilities"
+          onClose={() => setShowConnect(false)} onImported={load} />
+      )}
 
       <div className="mb-5"><SegTabs tabs={TABS} active={tab} onChange={changeTab} small /></div>
 
@@ -115,6 +126,7 @@ export default function Loans() {
           open={open} cards={cards} students={students} others={others} paidOff={paidOff}
           totalDebt={totalDebt} totalMin={totalMin} weightedApr={weightedApr} interestMonth={interestMonth}
           atMinimums={atMinimums} onOpen={setDetailId} onAdd={kind => setFormFor({ kind })} goPlan={() => changeTab('plan')}
+          onConnect={() => setShowConnect(true)}
         />
       )}
       {tab === 'cards' && <CardsTab cards={cards} onOpen={setDetailId} onAdd={() => setFormFor({ kind: 'credit_card' })} />}
@@ -155,7 +167,7 @@ export default function Loans() {
 }
 
 // ── Overview ──────────────────────────────────────────────────────────────────
-function Overview({ open, cards, students, others, paidOff, totalDebt, totalMin, weightedApr, interestMonth, atMinimums, onOpen, onAdd, goPlan }) {
+function Overview({ open, cards, students, others, paidOff, totalDebt, totalMin, weightedApr, interestMonth, atMinimums, onOpen, onAdd, goPlan, onConnect }) {
   if (open.length === 0) {
     return (
       <div className="card p-6">
@@ -166,6 +178,9 @@ function Overview({ open, cards, students, others, paidOff, totalDebt, totalMin,
             <button onClick={() => onAdd('student_loan')} className="btn-secondary text-sm"><GraduationCap size={14} /> Student loan</button>
             <button onClick={() => onAdd('auto_loan')} className="btn-secondary text-sm"><Landmark size={14} /> Other loan</button>
           </div>
+          <button onClick={onConnect} className="text-sm font-bold mt-3" style={{ color: 'var(--accent)' }}>
+            Or import them from your bank or loan servicer →
+          </button>
         </EmptyState>
       </div>
     )

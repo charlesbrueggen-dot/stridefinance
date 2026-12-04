@@ -1,16 +1,11 @@
 // api/plaid/disconnect.js
 // Disconnects a Plaid item: revokes API access on Plaid's side, unlinks the
 // local accounts, and removes the stored access token. Transaction history
-// is kept.
-//
-// Simpler than Teller's disconnect: Plaid's access_token is per Item (one
-// bank login covering every account under it), so a single /item/remove
-// call revokes everything at once — no per-account loop, no partial-failure
-// bookkeeping needed.
+// is kept. (Shared logic lives in _remove-items.js.)
 //
 // POST body: { userId, itemId }  (itemId = plaid_items.id)
 import { getServiceClient, verifyCaller } from './_supabase.js'
-import { removeItem } from './_plaid-client.js'
+import { removePlaidItem } from './_remove-items.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
@@ -32,28 +27,11 @@ export default async function handler(req, res) {
     if (findErr || !item) return res.status(404).json({ error: 'Item not found' })
 
     try {
-      await removeItem(item.access_token)
+      await removePlaidItem(supabase, item)
     } catch (err) {
-      // 400 ITEM_NOT_FOUND = Plaid already has no record of this item —
-      // nothing left to revoke, safe to proceed with local cleanup.
-      if (err.errorCode !== 'ITEM_NOT_FOUND') {
-        console.error(`plaid/disconnect: failed to revoke item ${item.item_id}:`, err.message)
-        return res.status(502).json({ error: `Could not disconnect on Plaid's side: ${err.message}. Try again.` })
-      }
+      console.error(`plaid/disconnect: failed to remove item ${item.item_id}:`, err.message)
+      return res.status(502).json({ error: `Could not disconnect on Plaid's side: ${err.message}. Try again.` })
     }
-
-    await supabase
-      .from('accounts')
-      .update({ plaid_account_id: null, plaid_item_id: null, sync_status: 'manual' })
-      .eq('plaid_item_id', itemId)
-      .eq('user_id', userId)
-
-    const { error: delErr } = await supabase
-      .from('plaid_items')
-      .delete()
-      .eq('id', itemId)
-      .eq('user_id', userId)
-    if (delErr) throw delErr
 
     res.status(200).json({ success: true })
   } catch (err) {

@@ -24,6 +24,21 @@
 //                                                             the exact rate on your
 //                                                             plan once an account
 //                                                             exists.
+//   POST /investments/holdings/get    getHoldings()          Investments product — ONLY
+//                                                             for items whose user chose
+//                                                             "Connect brokerage" on the
+//                                                             Investments page. Billed as a
+//                                                             monthly subscription per Item
+//                                                             with Investments (calls are
+//                                                             included) — TODO: confirm the
+//                                                             rate on your plan.
+//   POST /liabilities/get             getLiabilities()       Liabilities product — ONLY
+//                                                             for items whose user chose
+//                                                             "Connect loans" on the Loans
+//                                                             page. Billed as a monthly
+//                                                             subscription per Item with
+//                                                             Liabilities — TODO: confirm
+//                                                             the rate on your plan.
 //   POST /item/remove                 removeItem()           free; revokes access and
 //                                                             stops future billing for
 //                                                             that item.
@@ -35,10 +50,20 @@
 //                                                             tripwire below. Balance is
 //                                                             read from /accounts/get's
 //                                                             cached value instead.
+//   POST /transactions/refresh        NOT IMPLEMENTED        paid on-demand refresh;
+//                                                             never needed — Plaid's
+//                                                             SYNC_UPDATES_AVAILABLE
+//                                                             webhook tells us when new
+//                                                             data is ready.
 // Callers: getAccounts/syncTransactions are only ever invoked from syncItem() in
-// _sync-core.js. syncItem is called by enroll.js (initial import),
-// sync-transactions.js (manual "Sync All"), and webhook.js (Plaid-pushed
-// SYNC_UPDATES_AVAILABLE events). Every real network call is logged at runtime
+// _sync-core.js. syncItem is called by enroll.js (one-time initial import) and
+// webhook.js (Plaid-pushed SYNC_UPDATES_AVAILABLE events) — nothing else, so
+// there is no user-triggered sync. getHoldings/getLiabilities are only ever
+// invoked from importHoldings()/importLiabilities() in _product-import.js, which
+// run once when the user connects the product (enroll.js) and then on Plaid's
+// HOLDINGS / LIABILITIES DEFAULT_UPDATE webhooks (webhook.js), and only for
+// items whose plaid_items.products include that product. removeItem is called from _remove-items.js
+// (Disconnect button, Stripe downgrade, daily cleanup cron). Every real network call is logged at runtime
 // with a `[plaid:api]` prefix — check Vercel function logs to see actual usage.
 //
 // MOCK MODE (current default):
@@ -66,7 +91,7 @@
 //     mTLS certificate needed, unlike Teller)
 // ═════════════════════════════════════════════════════════════════════════════
 import crypto from 'crypto'
-import { mockAccounts, mockSync, mockItem } from './_mock-data.js'
+import { mockAccounts, mockSync, mockItem, mockProductItem, mockHoldings, mockLiabilities } from './_mock-data.js'
 
 const PLAID_HOSTS = {
   sandbox: 'https://sandbox.plaid.com',
@@ -123,25 +148,44 @@ async function plaidRequest(path, body) {
 
 // ── Public API ────────────────────────────────────────────────────────────────
 
+// Products the app may ask for beyond the default. Plaid bills each product
+// separately, so new connections only ever get 'transactions'; these are
+// added later, only when the user chooses to connect them on the
+// Investments or Loans page.
+export const OPTIONAL_PRODUCTS = ['investments', 'liabilities']
+
 // Create a Link token for the frontend to open Plaid Link with. POST /link/token/create
-export async function createLinkToken({ userId, webhookUrl } = {}) {
+//   - default:                       new connection, products: ['transactions'] only
+//   - { product }:                   new connection for just that product
+//                                    (e.g. a brokerage that has no checking account)
+//   - { product, accessToken }:      update mode on an existing connection, asking
+//                                    the user to consent to one more product via
+//                                    additional_consented_products
+export async function createLinkToken({ userId, webhookUrl, product, accessToken } = {}) {
+  if (product && !OPTIONAL_PRODUCTS.includes(product)) throw new Error(`Unknown Plaid product: ${product}`)
   if (isMockMode()) return { link_token: 'link-sandbox-mock-do-not-use-in-production' }
-  logRealCall('/link/token/create')
-  return plaidRequest('/link/token/create', {
+  logRealCall('/link/token/create', product ? `${accessToken ? 'update mode, ' : ''}${product}` : 'transactions only')
+  const base = {
     client_name: 'Stride Finance',
-    products: ['transactions'],
     country_codes: ['US'],
     language: 'en',
     user: { client_user_id: userId },
     ...(webhookUrl ? { webhook: webhookUrl } : {}),
-  })
+  }
+  if (product && accessToken) {
+    // Update mode: no `products` field allowed here.
+    return plaidRequest('/link/token/create', { ...base, access_token: accessToken, additional_consented_products: [product] })
+  }
+  return plaidRequest('/link/token/create', { ...base, products: [product || 'transactions'] })
 }
 
 // Exchange a Link `public_token` for a long-lived access_token + item_id.
 // POST /item/public_token/exchange
-export async function exchangePublicToken(publicToken) {
+// `product` only matters in mock mode: it picks a separate sample institution
+// for a brokerage/loan-only connection so it doesn't replace the sample bank.
+export async function exchangePublicToken(publicToken, { product } = {}) {
   if (isMockMode()) {
-    const mock = mockItem()
+    const mock = product ? mockProductItem(product) : mockItem()
     return { access_token: mock.accessToken, item_id: mock.itemId }
   }
   logRealCall('/item/public_token/exchange')
@@ -164,6 +208,22 @@ export async function syncTransactions(accessToken, cursor) {
     ...(cursor ? { cursor } : {}),
     count: 250,
   })
+}
+
+// Investment holdings + securities for an item. POST /investments/holdings/get
+// Only call for items with 'investments' in plaid_items.products.
+export async function getHoldings(accessToken) {
+  if (isMockMode()) return mockHoldings()
+  logRealCall('/investments/holdings/get', 'Investments product')
+  return plaidRequest('/investments/holdings/get', { access_token: accessToken })
+}
+
+// Credit card / student loan / mortgage details for an item. POST /liabilities/get
+// Only call for items with 'liabilities' in plaid_items.products.
+export async function getLiabilities(accessToken) {
+  if (isMockMode()) return mockLiabilities()
+  logRealCall('/liabilities/get', 'Liabilities product')
+  return plaidRequest('/liabilities/get', { access_token: accessToken })
 }
 
 // Revoke API access to an item (covers every account under it). POST /item/remove

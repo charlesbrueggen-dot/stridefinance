@@ -5,6 +5,10 @@
 //
 // Handled events:
 //   TRANSACTIONS / SYNC_UPDATES_AVAILABLE  → new transaction data ready → re-sync item
+//   HOLDINGS / DEFAULT_UPDATE               → holdings changed → re-import investments
+//   LIABILITIES / DEFAULT_UPDATE            → loan details changed → re-import debts
+//                                              (both only for items the user added
+//                                              that product to — see _product-import.js)
 //   ITEM / ERROR                            → item broke (e.g. login invalidated) →
 //                                              mark item disconnected
 //
@@ -15,6 +19,7 @@
 import { getServiceClient } from './_supabase.js'
 import { syncItem } from './_sync-core.js'
 import { verifyWebhookSignature } from './_plaid-client.js'
+import { importHoldings, importLiabilities, hasProduct } from './_product-import.js'
 
 // Body parsing is disabled so the raw payload is available for JWT
 // signature verification (parsing + re-stringifying would corrupt it).
@@ -61,15 +66,35 @@ export default async function handler(req, res) {
 
     if (webhookType === 'TRANSACTIONS' && webhookCode === 'SYNC_UPDATES_AVAILABLE') {
       try {
-        const result = await syncItem(supabase, item)
+        // This webhook is the ONLY thing that keeps bank data fresh (there's
+        // no manual sync), so it ignores the short cooldown — e.g. Plaid's
+        // first update often lands seconds after the initial import in
+        // enroll.js, and skipping it would leave new data unsynced for hours.
+        const result = await syncItem(supabase, item, { ignoreCooldown: true })
         return res.status(200).json({ received: true, synced: result.synced, skipped: result.skipped })
       } catch (err) {
-        // Ack with 200 anyway — a 5xx/429 here would make Plaid retry the
-        // webhook delivery, which would just re-trigger the same (possibly
-        // still rate-limited) sync again. The next legitimate webhook or
-        // manual sync will pick up whatever this attempt missed.
+        // Answer with an error so Plaid re-delivers the webhook later and the
+        // sync is retried — with no manual sync, nothing else would pick it up.
         console.error(`plaid/webhook: sync failed for item ${item.id}:`, err.message)
-        return res.status(200).json({ received: true, synced: 0, error: err.message })
+        return res.status(500).json({ received: false, error: err.message })
+      }
+    }
+
+    const productImport =
+      webhookType === 'HOLDINGS' && webhookCode === 'DEFAULT_UPDATE' ? ['investments', importHoldings]
+      : webhookType === 'LIABILITIES' && webhookCode === 'DEFAULT_UPDATE' ? ['liabilities', importLiabilities]
+      : null
+    if (productImport) {
+      const [product, run] = productImport
+      // Never call a paid endpoint for a product the user didn't add
+      if (!hasProduct(item, product)) return res.status(200).json({ received: true, skipped: true })
+      try {
+        const result = await run(supabase, item)
+        return res.status(200).json({ received: true, ...result })
+      } catch (err) {
+        // Error → Plaid re-delivers the webhook later, so the import is retried
+        console.error(`plaid/webhook: ${product} import failed for item ${item.id}:`, err.message)
+        return res.status(500).json({ received: false, error: err.message })
       }
     }
 

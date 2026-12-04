@@ -1,14 +1,20 @@
 // api/plaid/_sync-core.js
-// Shared sync logic used by enroll.js (initial import), sync-transactions.js
-// (user-triggered "Sync All"), and webhook.js (Plaid-triggered). Pulls
-// accounts + transactions for one Item through _plaid-client.js and mirrors
-// them into Supabase.
+// Shared sync logic used by enroll.js (one-time initial import when a bank is
+// connected) and webhook.js (every later sync, triggered by Plaid's
+// TRANSACTIONS / SYNC_UPDATES_AVAILABLE webhook). There is deliberately no
+// user-facing "Sync now" button: Plaid tells us when there's new data, so we
+// never poll. Pulls accounts + transactions for one Item through
+// _plaid-client.js and mirrors them into Supabase.
+//
+// Balances: Plaid transactions carry no running balance (that was a Teller
+// field), so each account's balance comes from /accounts/get — free with
+// Transactions, and refreshed by Plaid on the same schedule as the
+// transactions. The paid /accounts/balance/get and /transactions/refresh
+// endpoints are never called.
 import { getAccounts, syncTransactions } from './_plaid-client.js'
 
-// Minimum time between real Plaid calls for the SAME item, enforced here so
-// it applies uniformly no matter which of the three callers above triggers a
-// sync — rapid button clicks, multiple browser tabs, duplicate webhook
-// deliveries, or a user hitting the API directly all hit this same gate.
+// Minimum time between real Plaid calls for the SAME item — guards against
+// duplicate webhook deliveries arriving back to back.
 export const SYNC_COOLDOWN_MS = 30_000
 
 // ── Plaid → app account type mapping ─────────────────────────────────────────
@@ -242,8 +248,13 @@ export function classifyTransaction(pfc, kind) {
 // 3. Loops /transactions/sync (cursor-based) until has_more is false,
 //    upserting added+modified transactions and deleting removed ones.
 // 4. Persists the new cursor + last_synced_at on the item.
-export async function syncItem(supabase, item) {
-  if (item.last_synced_at) {
+export async function syncItem(supabase, item, { ignoreCooldown = false } = {}) {
+  // Connections made only for Investments/Liabilities have no Transactions
+  // product — calling /transactions/sync on them would fail (and could bill).
+  if (Array.isArray(item.products) && !item.products.includes('transactions')) {
+    return { synced: 0, accounts: 0, skipped: true }
+  }
+  if (item.last_synced_at && !ignoreCooldown) {
     const msSinceSync = Date.now() - new Date(item.last_synced_at).getTime()
     if (msSinceSync < SYNC_COOLDOWN_MS) {
       const cooldownRemainingMs = SYNC_COOLDOWN_MS - msSinceSync

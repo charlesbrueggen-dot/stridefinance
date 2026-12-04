@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
+import { removeAllPlaidItemsForUser } from './plaid/_remove-items.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const supabase = createClient(
@@ -14,6 +15,11 @@ const getRawBody = (req) =>
     req.on('end', () => resolve(data));
     req.on('error', reject);
   });
+
+// Subscription states that mean the user is back on Free for good. Not
+// 'past_due' — Stripe is still retrying the card then, and removing their
+// bank links would force them to reconnect every bank once payment succeeds.
+const ENDED_STATUSES = new Set(['canceled', 'unpaid', 'incomplete_expired']);
 
 const getPeriodEnd = (subscription) => {
   const fromItem = subscription.items?.data?.[0]?.current_period_end;
@@ -62,6 +68,21 @@ export default async function handler(req, res) {
         current_period_end: getPeriodEnd(subscription),
       })
       .eq('stripe_subscription_id', subscription.id);
+
+    // Back on Free → stop paying Plaid for their bank connections. Failures
+    // are logged, not returned: a non-200 makes Stripe resend the event, and
+    // the daily cleanup job (api/plaid/cleanup.js) retries anything left over.
+    if (event.type === 'customer.subscription.deleted' || ENDED_STATUSES.has(subscription.status)) {
+      try {
+        const { data: row } = await supabase.from('subscriptions')
+          .select('user_id')
+          .eq('stripe_subscription_id', subscription.id)
+          .maybeSingle();
+        if (row?.user_id) await removeAllPlaidItemsForUser(supabase, row.user_id);
+      } catch (err) {
+        console.error('stripe webhook: Plaid cleanup failed:', err.message);
+      }
+    }
   }
 
   res.json({ received: true });

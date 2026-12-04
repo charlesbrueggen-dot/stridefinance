@@ -1,170 +1,125 @@
 // src/hooks/usePlaid.js
 // Handles all Plaid frontend logic:
-//   - Opening Plaid Link (bank connection flow)
-//   - Syncing transactions
+//   - Opening Plaid Link (bank connection flow, Transactions only)
+//   - Adding Investments / Liabilities to a connection on demand (connectProduct)
 //   - Loading connected banks (plaid_items)
 //   - Disconnecting banks
 //
-// MOCK MODE: unlike Teller (which used a client-side env var), mock mode is
-// determined by the backend — the first thing this hook does is ask
-// /api/plaid/enroll for a link token, and the response's `mock` flag says
-// whether PLAID_CLIENT_ID/PLAID_SECRET are configured server-side. This
-// keeps mock-mode detection in one place (the server) instead of needing a
-// client env var kept in sync with the backend one.
+// There is no "Sync now": after the one-time import when a bank is connected,
+// Plaid's SYNC_UPDATES_AVAILABLE webhook (api/plaid/webhook.js) keeps data
+// up to date on its own.
 //
-// TODO ── once your Plaid account is approved (sandbox is instant/self-serve
-// — no approval wait like Teller), set the backend vars listed in
-// api/plaid/_plaid-client.js. No client-side env var is needed for Plaid
-// Link itself — it only ever uses the server-issued link token.
+// MOCK MODE is decided by the backend — the first thing this hook does is ask
+// /api/plaid/enroll for a link token, and the response's `mock` flag says
+// whether PLAID_CLIENT_ID/PLAID_SECRET are configured server-side.
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { supabase, authHeader } from '../lib/supabase'
 
 const PLAID_LINK_SCRIPT_SRC = 'https://cdn.plaid.com/link/v2/stable/link-initialize.js'
 
-// Must match (or exceed) SYNC_COOLDOWN_MS in api/plaid/_sync-core.js. The
-// backend is the real enforcement (this can't be bypassed by calling the API
-// directly) — this constant just keeps the button's disabled/countdown state
-// in sync with what the backend will actually allow, so users aren't shown a
-// misleading "ready" button that then fails.
-const SYNC_COOLDOWN_MS = 30_000
+function loadPlaidScript() {
+  if (window.Plaid) return Promise.resolve()
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = PLAID_LINK_SCRIPT_SRC
+    script.onload = () => resolve()
+    script.onerror = () => reject(new Error('Could not load Plaid Link'))
+    document.head.appendChild(script)
+  })
+}
+
+// Opens Plaid Link with a token; resolves with { publicToken, metadata } on
+// success, null if the user closes it.
+function openLink(token) {
+  return new Promise((resolve, reject) => {
+    const handle = window.Plaid.create({
+      token,
+      onSuccess: (publicToken, metadata) => resolve({ publicToken, metadata }),
+      onExit: (err) => (err ? reject(new Error(err.error_message || 'Plaid Link failed')) : resolve(null)),
+    })
+    handle.open()
+  })
+}
 
 export function usePlaid(userId) {
   const [connectedItems, setConnectedItems] = useState([])
-  const [syncing,        setSyncing]        = useState(false)
   const [connecting,     setConnecting]     = useState(false)
-  const [syncResult,     setSyncResult]     = useState(null)  // { synced } | null
   const [error,          setError]          = useState('')
   const [mockMode,       setMockMode]       = useState(true)  // corrected once the server responds
   const [linkToken,      setLinkToken]      = useState(null)
   const [plaidLoaded,    setPlaidLoaded]    = useState(false) // Plaid Link script (real mode only)
-  const [cooldownUntil,  setCooldownUntil]  = useState(0)     // epoch ms, 0 = no cooldown
-  const [nowTick,        setNowTick]        = useState(Date.now())
-  const linkHandleRef = useRef(null)
+  const [ready,          setReady]          = useState(false) // server answered, so mockMode is known
 
-  // Ticks once/sec only while a cooldown is active, purely to refresh the
-  // countdown display shown on the sync button — never touches the network.
-  useEffect(() => {
-    if (cooldownUntil <= Date.now()) return
-    const id = setInterval(() => setNowTick(Date.now()), 1000)
-    return () => clearInterval(id)
-  }, [cooldownUntil])
+  const enroll = useCallback(async (body) => {
+    const res = await fetch('/api/plaid/enroll', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body:    JSON.stringify({ userId, ...body }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.error || 'Request to Plaid failed')
+    return data
+  }, [userId])
 
-  // Ask the backend for a link token (also tells us whether we're in mock
-  // mode) as soon as we have a user. Harmless/free to call even if the user
-  // never opens Connect Bank — see the /link/token/create cost manifest note
-  // in api/plaid/_plaid-client.js.
+  // Ask the backend for a (Transactions-only) link token as soon as we have a
+  // user — free, and it also tells us whether we're in mock mode.
   useEffect(() => {
     if (!userId) return
     let cancelled = false
     ;(async () => {
       try {
-        const res = await fetch('/api/plaid/enroll', {
-          method:  'POST',
-          headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-          body:    JSON.stringify({ mode: 'create_link_token', userId }),
-        })
-        const data = await res.json()
+        const data = await enroll({ mode: 'create_link_token' })
         if (cancelled) return
         setMockMode(!!data.mock)
         setLinkToken(data.linkToken || null)
-        if (!data.mock && !window.Plaid) {
-          const script = document.createElement('script')
-          script.src = PLAID_LINK_SCRIPT_SRC
-          script.onload = () => { if (!cancelled) setPlaidLoaded(true) }
-          document.head.appendChild(script)
-        } else if (!data.mock) {
-          setPlaidLoaded(true)
+        setReady(true)
+        if (!data.mock) {
+          await loadPlaidScript()
+          if (!cancelled) setPlaidLoaded(true)
         }
       } catch (err) {
-        if (!cancelled) setError(err.message || 'Failed to reach Plaid')
+        if (!cancelled) { setError(err.message || 'Failed to reach Plaid'); setReady(true) }
       }
     })()
     return () => { cancelled = true }
-  }, [userId])
+  }, [userId, enroll])
 
   // Load connected banks (plaid_items) for display
   const loadItems = useCallback(async () => {
     if (!userId) return
     const { data } = await supabase
       .from('plaid_items')
-      .select('id, institution_name, institution_id, status, last_synced_at, created_at')
+      .select('id, institution_name, institution_id, status, products, last_synced_at, created_at')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
     setConnectedItems(data || [])
-
-    // Re-derive the cooldown from the DB's last_synced_at (not just local
-    // component state) so it survives page refreshes and multiple tabs — a
-    // purely in-memory timer would reset the moment the page reloads.
-    const latestSync = (data || []).reduce((max, item) => {
-      const t = item.last_synced_at ? new Date(item.last_synced_at).getTime() : 0
-      return Math.max(max, t)
-    }, 0)
-    if (latestSync) setCooldownUntil(prev => Math.max(prev, latestSync + SYNC_COOLDOWN_MS))
   }, [userId])
 
   useEffect(() => { loadItems() }, [loadItems])
 
-  const cooldownSecondsLeft = Math.max(0, Math.ceil((cooldownUntil - nowTick) / 1000))
-  const canSync = cooldownSecondsLeft === 0
-
-  // If the backend reports it's rate-limited by Plaid, or that it skipped a
-  // sync because of its own cooldown, extend our cooldown to match so the
-  // button doesn't invite another request that would just get rejected again.
-  const applyServerCooldown = (data) => {
-    if (data?.rateLimited) {
-      setCooldownUntil(Date.now() + (data.retryAfterMs || 60_000))
-    } else if (data?.skipped) {
-      setCooldownUntil(Date.now() + SYNC_COOLDOWN_MS)
-    }
-  }
-
-  // Send a successful Plaid Link exchange (or, in mock mode, an empty
-  // payload) to the backend, which exchanges/stores it and runs the initial
-  // account + transaction import.
-  const exchangeWithBackend = async (payload) => {
-    const res = await fetch('/api/plaid/enroll', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body:    JSON.stringify({ mode: 'exchange', userId, ...payload }),
-    })
-    const data = await res.json()
-    applyServerCooldown(data)
-    if (!res.ok) throw new Error(data.error || 'Failed to connect bank')
-    return data
-  }
-
-  // ── Connect a new bank ────────────────────────────────────────────────────
+  // ── Connect a new bank (Transactions only) ────────────────────────────────
   const connectBank = async () => {
     if (!userId) return
     setConnecting(true)
     setError('')
-
     try {
       if (mockMode) {
         // No Plaid credentials yet → backend substitutes sample item data
-        await exchangeWithBackend({})
+        await enroll({ mode: 'exchange' })
       } else {
         if (!plaidLoaded || !linkToken) throw new Error('Plaid Link is not ready yet — try again in a moment.')
-        await new Promise((resolve, reject) => {
-          linkHandleRef.current = window.Plaid.create({
-            token: linkToken,
-            onSuccess: async (publicToken, metadata) => {
-              try {
-                resolve(await exchangeWithBackend({
-                  publicToken,
-                  institutionId:   metadata?.institution?.institution_id,
-                  institutionName: metadata?.institution?.name,
-                }))
-              } catch (err) { reject(err) }
-            },
-            onExit:  (err) => (err ? reject(new Error(err.error_message || 'Plaid Link failed')) : resolve(null)),
+        const result = await openLink(linkToken)
+        if (result) {
+          await enroll({
+            mode: 'exchange',
+            publicToken:     result.publicToken,
+            institutionId:   result.metadata?.institution?.institution_id,
+            institutionName: result.metadata?.institution?.name,
           })
-          linkHandleRef.current.open()
-        })
+        }
       }
       await loadItems()
-      setCooldownUntil(Date.now() + SYNC_COOLDOWN_MS)
     } catch (err) {
       setError(err.message || 'Failed to connect bank')
     } finally {
@@ -172,32 +127,51 @@ export function usePlaid(userId) {
     }
   }
 
-  // ── Sync transactions for all connected banks ─────────────────────────────
-  // Guarded by canSync (cooldown) in addition to the syncing in-flight flag,
-  // so rapid re-clicks can't queue up back-to-back Plaid calls even if a
-  // click sneaks in right as the previous request resolves.
-  const syncTransactions = async () => {
-    if (!userId || syncing || !canSync) return
-    setSyncing(true)
-    setSyncResult(null)
+  // ── Add Investments or Liabilities, only when the user asks ───────────────
+  // Plaid bills each product separately, so these are never requested up
+  // front. For the Investments / Loans pages:
+  //   connectProduct('investments', itemId) → add to an existing bank
+  //                                           (Plaid update mode)
+  //   connectProduct('investments')         → connect a new institution
+  //                                           (e.g. a brokerage) for just that
+  // The server imports the holdings / loans right away (api/plaid/_product-import.js).
+  // Returns the server's answer ({ imported: {...} }) when connected, false if
+  // the user closed Plaid Link or it failed (see `error`).
+  const connectProduct = async (product, itemId) => {
+    if (!userId) return false
+    setConnecting(true)
     setError('')
-
+    let result
     try {
-      const res = await fetch('/api/plaid/sync-transactions', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-        body:    JSON.stringify({ userId }),
-      })
-      const data = await res.json()
-      applyServerCooldown(data)
-      if (!res.ok) throw new Error(data.error || 'Sync failed')
-      setSyncResult(data)
-      setCooldownUntil(Date.now() + SYNC_COOLDOWN_MS)
+      if (itemId) {
+        if (!mockMode) {
+          const { linkToken: token } = await enroll({ mode: 'create_link_token', product, itemId })
+          await loadPlaidScript()
+          if (!(await openLink(token))) return false
+        }
+        result = await enroll({ mode: 'add_product', product, itemId })
+      } else if (mockMode) {
+        result = await enroll({ mode: 'exchange', product })
+      } else {
+        const { linkToken: token } = await enroll({ mode: 'create_link_token', product })
+        await loadPlaidScript()
+        const linked = await openLink(token)
+        if (!linked) return false
+        result = await enroll({
+          mode: 'exchange',
+          product,
+          publicToken:     linked.publicToken,
+          institutionId:   linked.metadata?.institution?.institution_id,
+          institutionName: linked.metadata?.institution?.name,
+        })
+      }
       await loadItems()
+      return result
     } catch (err) {
-      setError(err.message || 'Sync failed')
+      setError(err.message || `Failed to connect ${product}`)
+      return false
     } finally {
-      setSyncing(false)
+      setConnecting(false)
     }
   }
 
@@ -221,16 +195,13 @@ export function usePlaid(userId) {
 
   return {
     connectedItems,
-    syncing,
     connecting,
-    syncResult,
     error,
     plaidLoaded,
     mockMode,
-    canSync,
-    cooldownSecondsLeft,
+    ready,
     connectBank,
-    syncTransactions,
+    connectProduct,
     disconnectBank,
     loadItems,
   }

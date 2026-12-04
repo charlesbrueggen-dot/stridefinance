@@ -7,7 +7,7 @@ import {
   Landmark, PiggyBank, CreditCard, TrendingUp, Banknote,
   ArrowUpRight, ArrowDownRight, ArrowLeftRight, Sparkle, Zap, Link2,
   FlaskConical, AlertTriangle, RefreshCw, Check, Pencil, Trash2, X,
-  ClipboardList, Hourglass, Download, ListFilter,
+  ClipboardList, Download, ListFilter,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../App'
@@ -141,8 +141,8 @@ export default function Accounts() {
   const { user } = useAuth()
   const { transactions, accounts, loading, reload, addTransaction } = useTransactions()
   const {
-    connectedItems, syncing, connecting, syncResult, error: plaidError,
-    mockMode, canSync, cooldownSecondsLeft, connectBank, syncTransactions, disconnectBank,
+    connectedItems, connecting, error: plaidError,
+    mockMode, connectBank, disconnectBank,
   } = usePlaid(user?.id)
   const { rules, addRule, deleteRule } = useTransactionRules(user?.id)
 
@@ -308,9 +308,11 @@ export default function Accounts() {
     reload()
   }
 
-  // ── Sync and reload ───────────────────────────────────────────────────────
-  const handleSync = async () => {
-    await syncTransactions()
+  // ── Connect and reload ────────────────────────────────────────────────────
+  // After the first import, banks update on their own (Plaid webhook), so
+  // there is no "Sync now" button.
+  const handleConnect = async () => {
+    await connectBank()
     reload()
   }
 
@@ -518,7 +520,7 @@ export default function Accounts() {
             )}
 
             <button
-              onClick={connectBank}
+              onClick={handleConnect}
               disabled={connecting}
               className="btn-primary w-full justify-center"
             >
@@ -531,22 +533,8 @@ export default function Accounts() {
             <div className="card p-5 mb-5">
               <div className="flex items-center justify-between mb-4">
                 <p className="font-black text-primary">Connected Banks</p>
-                <button
-                  onClick={handleSync}
-                  disabled={syncing || !canSync}
-                  className="btn-secondary text-xs px-3 py-1.5"
-                  title={!canSync && !syncing ? `Rate-limit safeguard — available again in ${cooldownSecondsLeft}s` : undefined}
-                >
-                  {syncing ? <><RefreshCw size={13} className="animate-spin" /> Syncing…</> : !canSync ? <><Hourglass size={13} /> Wait {cooldownSecondsLeft}s</> : <><RefreshCw size={13} /> Sync All</>}
-                </button>
+                <span className="text-xs text-muted">Updates automatically</span>
               </div>
-
-              {syncResult && (
-                <div className="mb-3 p-3 rounded-xl text-xs font-medium flex items-center gap-1.5"
-                  style={{ background: 'var(--positive-bg)', border: '1px solid var(--positive)', color: 'var(--positive)' }}>
-                  <Check size={14} /> Synced {syncResult.synced} transaction{syncResult.synced !== 1 ? 's' : ''}
-                </div>
-              )}
 
               <div className="space-y-3">
                 {connectedItems.map(item => (
@@ -639,11 +627,7 @@ export default function Accounts() {
             <div className="mb-4">
               <div className="flex items-center justify-between mb-2">
                 <p className="text-xs font-bold text-muted uppercase tracking-wider flex items-center gap-1"><Link2 size={12} /> Bank Synced</p>
-                <button onClick={handleSync} disabled={syncing || !canSync}
-                  className="text-xs text-muted hover:text-primary transition-colors inline-flex items-center gap-1"
-                  title={!canSync && !syncing ? `Rate-limit safeguard — available again in ${cooldownSecondsLeft}s` : undefined}>
-                  {syncing ? <><RefreshCw size={12} className="animate-spin" /> Syncing…</> : !canSync ? <><Hourglass size={12} /> Wait {cooldownSecondsLeft}s</> : <><RefreshCw size={12} /> Sync Now</>}
-                </button>
+                <span className="text-xs text-muted">Updates automatically</span>
               </div>
               <div className="space-y-2">
                 {plaidAccounts.map(acc => (
