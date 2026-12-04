@@ -38,7 +38,7 @@ export default function SetupChecklist({ storageKey, items, title = 'Get set up'
   const dismiss = () => { localStorage.setItem(storageKey, '1'); setDismissed(true) }
 
   return (
-    <div className="card p-5 mb-4">
+    <div className="card p-5 mb-8">
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="flex items-center gap-3">
           <Ring done={doneCount} total={items.length} />

@@ -13,7 +13,7 @@ const TONE = {
 export default function InsightsCard({ insights }) {
   if (!insights || insights.length === 0) return null
   return (
-    <div className="card p-5 mb-4">
+    <div className="card p-5 mb-6">
       <div className="flex items-center gap-2 mb-3">
         <Sparkle size={16} className="text-primary" />
         <p className="font-black text-primary">Insights</p>

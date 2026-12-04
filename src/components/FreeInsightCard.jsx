@@ -61,7 +61,7 @@ export default function FreeInsightCard({ userId, rows }) {
   // No (or too little) data yet: friendly nudge to import instead.
   if (!facts) {
     return (
-      <div className="card p-5 mb-4 flex items-center gap-4 flex-wrap">
+      <div className="card p-5 mb-6 flex items-center gap-4 flex-wrap">
         <div className="icon-chip flex-shrink-0"><Sparkle size={18} /></div>
         <div className="flex-1 min-w-[200px]">
           <p className="font-black text-primary text-sm">Get a free AI insight</p>
@@ -73,7 +73,7 @@ export default function FreeInsightCard({ userId, rows }) {
   }
 
   return (
-    <div className="card p-5 mb-4">
+    <div className="card p-5 mb-6">
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2">
           <div className="icon-chip" style={{ width: 32, height: 32 }}><Sparkle size={16} /></div>

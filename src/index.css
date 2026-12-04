@@ -845,6 +845,64 @@ input[type="range"] {
   border-radius: 18px 18px 18px 4px;
 }
 
+/* ── Money + dashboard hero ───────────────────────────────────────────────── */
+/* Cents sit smaller and quieter than the dollars ($1,240.50). */
+.money-cents { font-size: 0.6em; font-weight: 500; color: var(--text-muted); letter-spacing: 0; }
+.money-hero {
+  font-size: clamp(44px, 9vw, 68px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  margin-top: 8px;
+}
+.stat-value { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+.dash-hero { padding: 8px 0 0; margin-bottom: 48px; }
+@media (min-width: 1024px) { .dash-hero { padding-top: 16px; margin-bottom: 56px; } }
+.hero-label { font-size: 15px; font-weight: 500; color: var(--text-muted); letter-spacing: 0; }
+.hero-line { font-size: 15px; color: var(--text-muted); margin-top: 12px; max-width: 34rem; line-height: 1.55; }
+.hero-toggle {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 16px;
+  font-size: 13px; font-weight: 500; color: var(--text-muted);
+  transition: color 0.15s ease-out;
+}
+.hero-toggle:hover { color: var(--text-primary); }
+.hero-breakdown {
+  margin-top: 12px; max-width: 30rem; font-size: 14px;
+  padding: 16px 20px; border-radius: 12px;
+  background: var(--card-bg); border: 1px solid var(--card-border);
+}
+
+/* Section header: quiet title, plain "See all" link */
+.section-heading { font-size: 15px; font-weight: 600; color: var(--text-primary); letter-spacing: -0.005em; }
+.see-all { font-size: 13px; font-weight: 500; color: var(--accent-text); text-decoration: none; }
+.see-all:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Several metrics inside one card, split by hairlines instead of separate boxes */
+.stat-strip > * { border-color: var(--card-border); border-style: solid; border-width: 0; }
+.stat-strip > *:nth-child(odd) { border-right-width: 1px; }
+.stat-strip > *:nth-child(-n+2) { border-bottom-width: 1px; }
+@media (min-width: 1024px) {
+  .stat-strip > * { border-bottom-width: 0 !important; border-right-width: 1px; }
+  .stat-strip > *:last-child { border-right-width: 0; }
+}
+.stat-plain.card-tap { border-radius: 0; }
+
+/* Small dropdown menus (the dashboard "+ Add" menu) */
+.menu-pop {
+  background: var(--modal-bg); border: 1px solid var(--card-border); border-radius: 12px;
+  box-shadow: 0 8px 24px var(--shadow-color);
+  animation: menu-in 0.15s ease-out;
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.menu-item {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+  padding: 9px 10px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--text-primary);
+  transition: background-color 0.15s ease-out;
+}
+.menu-item:hover, .menu-item:focus-visible { background: var(--nav-item-hover); outline: none; }
+
 /* iPhone zooms the whole page in when you tap a text box whose font is under
    16px. Keep form fields at 16px on touch screens so that never happens. */
 @media (pointer: coarse) {

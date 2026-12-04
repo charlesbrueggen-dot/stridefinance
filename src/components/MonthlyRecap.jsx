@@ -51,7 +51,7 @@ export default function MonthlyRecap({ recap, storageKey }) {
   ]
 
   return (
-    <div className="card p-5 mb-4">
+    <div className="card p-5 mb-6">
       <div className="flex items-start justify-between gap-3 mb-4">
         <div className="flex items-center gap-3">
           <div className="icon-chip" style={{ background: 'var(--info-bg)', color: 'var(--info)' }}><CalendarCheck size={18} /></div>

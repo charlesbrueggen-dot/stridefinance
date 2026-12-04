@@ -4,10 +4,10 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../App'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 import {
-  BarChart3, Plus, Sparkle, ArrowRight, Download, Target, TrendingUp,
-  ArrowUpRight, ArrowDownRight, Wallet, PiggyBank, Repeat, HandCoins, Bell, Landmark,
+  Plus, ArrowUpRight, ArrowDownRight, Target, TrendingUp, Repeat, HandCoins,
+  ChevronDown, ChevronRight, CalendarDays,
 } from 'lucide-react'
-import ProLock, { ProBadge, useProLocked } from '../components/ProLock'
+import { ProBadge, useProLocked } from '../components/ProLock'
 import { useUpgrade } from '../components/UpgradeModal'
 import FreeInsightCard from '../components/FreeInsightCard'
 import StrideSavingsCard from '../components/StrideSavingsCard'
@@ -17,7 +17,10 @@ import { fmtCurrency as fmt, fmtDate, plural } from '../lib/format'
 import { useDarkMode } from '../hooks/useDarkMode'
 import { useTransactions } from '../hooks/useTransactions'
 import { bucketMonthlyTotals, computeSavingsRate } from '../lib/savingsRate'
-import { PageHeader, StatCard, EmptyState, PageSkeleton, SectionTitle } from '../components/ui'
+import { StatCard, EmptyState, PageSkeleton, Money, SectionHeader, SeeAll, Sk } from '../components/ui'
+import { useBillAlerts } from '../components/BillAlerts'
+import { whenLabel } from '../lib/upcomingCharges'
+import { tidyName } from '../lib/freeInsight'
 import MerchantLogo from '../components/MerchantLogo'
 import TransactionRow from '../components/TransactionRow'
 import { buildTxnDetails } from '../lib/txnDetails'
@@ -46,24 +49,6 @@ const ADD_MENU = [
   { label: 'Loan / Debt', Icon: HandCoins,      path: '/loans?add=1' },
 ]
 
-// Quick-access tiles. Bank sync and Investments show free users (locked) what
-// Pro adds; Loans & Debts is free (only bigger loans are Pro, on the page itself).
-const QUICK_ACCESS = [
-  { label: 'Goals',         Icon: Target,     path: '/goals' },
-  { label: 'Import Data',   sub: 'Upload CSV files',   Icon: Download,   path: '/accounts?tab=import' },
-  { label: 'Analytics',     sub: 'Charts & reports',   Icon: BarChart3,  path: '/analytics' },
-  { label: 'Bank Sync',     sub: 'Connect your bank',  Icon: Landmark,   path: '/accounts?tab=connect', pro: 'Automatic bank sync' },
-  { label: 'Investments',   sub: 'Track holdings',     Icon: TrendingUp, path: '/investments',          pro: 'Investment portfolio tracking' },
-  { label: 'Loans & Debts', sub: 'Payoff planner',     Icon: HandCoins,  path: '/loans' },
-]
-
-const greeting = () => {
-  const h = new Date().getHours()
-  if (h < 12) return 'Good morning'
-  if (h < 18) return 'Good afternoon'
-  return 'Good evening'
-}
-
 export default function Dashboard() {
   const { user } = useAuth()
   const navigate  = useNavigate()
@@ -89,6 +74,9 @@ export default function Dashboard() {
   const addMenuRef = useRef(null)
   const [viewMonth, setViewMonth] = useState(monthKeyNow())
   const isCurrentMonth = viewMonth === monthKeyNow()
+  const moreKey = `stride-dash-more-${user.id}`
+  const [showMore, setShowMore] = useState(() => { try { return localStorage.getItem(moreKey) === '1' } catch { return false } })
+  const toggleMore = on => { setShowMore(on); try { localStorage.setItem(moreKey, on ? '1' : '0') } catch { /* private mode */ } }
 
   // Close the Add menu on any outside click
   useEffect(() => {
@@ -219,33 +207,43 @@ export default function Dashboard() {
     <Tooltip formatter={v => fmt(v)} contentStyle={{ background: 'var(--modal-bg)', border: '1px solid var(--card-border)', borderRadius: 10, color: 'var(--text-primary)', fontSize: 13 }} itemStyle={{ color: 'var(--text-primary)' }} labelStyle={{ color: 'var(--text-muted)' }} />
   )
 
+
+  // Spending this month (current calendar month), largest category first.
+  const thisMonthKey = monthKeyNow()
+  const monthCatMap = {}
+  allExpenses.filter(e => e.date?.slice(0, 7) === thisMonthKey)
+    .forEach(e => { monthCatMap[e.category] = (monthCatMap[e.category] || 0) + parseFloat(e.amount) })
+  const monthSpendPie  = sortByValueDesc(Object.entries(monthCatMap).map(([name, value]) => ({ name, value })))
+  const monthSpendTotal = monthSpendPie.reduce((s, c) => s + c.value, 0)
+
+  // Accounts summary: what you have minus what you owe on cards.
+  const acctCash = accounts.filter(a => a.type !== 'Credit Card').reduce((s, a) => s + (parseFloat(a.balance) || 0), 0)
+  const acctOwed = accounts.filter(a => a.type === 'Credit Card').reduce((s, a) => s + (parseFloat(a.balance) || 0), 0)
+
+  // Upcoming bills (shared with the bell; honors the alerts on/off setting).
+  const billCtx = useBillAlerts()
+  const upcomingBills = billCtx?.enabled ? (billCtx.upcoming || []) : null
+
   if (loading) return <PageSkeleton />
 
   return (
-    <div>
-      <PageHeader
-        title={greeting()}
-        subtitle={new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-      >
-        <div className="relative" ref={addMenuRef}>
-          <button className="btn-primary text-sm" onClick={() => setAddMenuOpen(o => !o)}>
-            <Plus size={15} /> Add
+    <div className="dash">
+      {/* 1 ── HERO: one number ── */}
+      <SafeToSpendCard data={safeToSpend} onToggleGoals={toggleGoals}>
+        <div className="relative flex-shrink-0" ref={addMenuRef}>
+          <button className="btn-primary text-sm" onClick={() => setAddMenuOpen(o => !o)} aria-haspopup="menu" aria-expanded={addMenuOpen}>
+            <Plus size={16} /> Add
           </button>
           {addMenuOpen && (
-            <div className="absolute right-0 mt-2 w-52 rounded-2xl p-2 z-50"
-              style={{ background: 'var(--modal-bg)', border: '1px solid var(--card-border)', boxShadow: '0 16px 48px rgba(0,0,0,0.35)', animation: 'modal-pop 0.18s ease' }}>
+            <div role="menu" className="menu-pop absolute right-0 mt-2 w-52 p-1.5 z-50">
               {ADD_MENU.map(item => {
                 const locked = proLocked && item.pro
                 return (
-                  <button key={item.path}
+                  <button key={item.path} role="menuitem"
                     onClick={() => { setAddMenuOpen(false); locked ? openUpgrade(item.pro) : navigate(item.path) }}
-                    title={locked ? 'Upgrade to Pro to unlock' : undefined}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-primary transition-colors hover:opacity-80 text-left"
-                    style={{ background: 'transparent' }}
-                    onMouseEnter={e => e.currentTarget.style.background = 'var(--input-bg)'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                    <item.Icon size={15} className="text-muted" />
-                    <span className="flex-1" style={locked ? { opacity: 0.8 } : undefined}>{item.label}</span>
+                    className="menu-item">
+                    <item.Icon size={16} className="text-muted" />
+                    <span className="flex-1">{item.label}</span>
                     {locked && <ProBadge />}
                   </button>
                 )
@@ -253,65 +251,11 @@ export default function Dashboard() {
             </div>
           )}
         </div>
-      </PageHeader>
+      </SafeToSpendCard>
 
-      {/* ── LAST IMPORT REMINDER (free users, last import > 7 days ago) ── */}
-      <ImportReminderBanner userId={user.id} />
-
-      {/* ── SAFE TO SPEND + LAST MONTH'S RECAP ── */}
-      <SafeToSpendCard data={safeToSpend} onToggleGoals={toggleGoals} />
-      <MonthlyRecap recap={recap} storageKey={`stride-recap-hidden-${user.id}`} />
-
-      {/* ── AI COACH BANNER ── */}
-      <ProLock feature="The AI Coach" className="mb-5">
-      <Link to="/coach" className={`no-underline block ${proLocked ? '' : 'mb-5'}`}>
-        <div className="coach-callout rounded-2xl p-4 flex items-center justify-between cursor-pointer transition-transform hover:-translate-y-0.5">
-          <div className="flex items-center gap-3">
-            <div className="coach-chip w-10 h-10 rounded-full flex items-center justify-center text-lg font-black flex-shrink-0">
-              <Sparkle size={18} />
-            </div>
-            <div>
-              <p className="coach-title font-black text-sm">Stride Coach</p>
-              <p className="coach-sub text-xs">Your AI finance coach is ready · your chats are saved</p>
-            </div>
-          </div>
-          <ArrowRight size={18} className="coach-title" />
-        </div>
-      </Link>
-      </ProLock>
-
-      {/* ── FREE AI INSIGHT (free users only; Pro users have the full Coach) ── */}
-      {proLocked && !txLoading && <FreeInsightCard userId={user.id} rows={insightRows} />}
-
-      {/* ── SUBSCRIPTION ALERTS ── */}
-      {(renewingSoonSubs.length > 0 || priceIncreasedSubs.length > 0) && (
-        <ProLock feature="Subscription tracking" className="mb-4">
-        <Link to="/subscriptions" className={`no-underline block ${proLocked ? '' : 'mb-4'}`}>
-          <div className="card p-4 flex items-center justify-between cursor-pointer transition-transform hover:-translate-y-0.5"
-            style={{ borderLeft: '3px solid var(--warning)' }}>
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="icon-chip flex-shrink-0" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}>
-                <Bell size={18} />
-              </div>
-              <div className="min-w-0">
-                <p className="font-black text-sm text-primary">Subscription alerts</p>
-                <p className="text-xs text-muted truncate">
-                  {renewingSoonSubs.length > 0 && `${renewingSoonSubs.length} renewing within 7 days`}
-                  {renewingSoonSubs.length > 0 && priceIncreasedSubs.length > 0 && ' · '}
-                  {priceIncreasedSubs.length > 0 && `${priceIncreasedSubs.length} price increase${priceIncreasedSubs.length !== 1 ? 's' : ''}`}
-                </p>
-              </div>
-            </div>
-            <ArrowRight size={16} className="text-muted flex-shrink-0" />
-          </div>
-        </Link>
-        </ProLock>
-      )}
-
-      {/* ── STRIDE HELPED YOU SAVE (hidden at $0) ── */}
-      <StrideSavingsCard />
-
-      {/* ── GET SET UP CHECKLIST ── */}
+      {/* Only when relevant; both have their own dismiss logic. The import
+          reminder is the one Pro mention allowed on this screen. */}
+      <ImportReminderBanner userId={user.id} className="mb-8" />
       <SetupChecklist
         storageKey={`stride-checklist-dismissed-${user.id}`}
         items={[
@@ -321,216 +265,141 @@ export default function Dashboard() {
           { label: 'Create a budget', done: budgets.length > 0, path: '/goals' },
         ]}
       />
-
-      {/* ── UNLOCKED WITH PRO CHECKLIST ── */}
       {isPro && (
         <SetupChecklist
           storageKey={`stride-pro-checklist-dismissed-${user.id}`}
-          title="Unlocked with Pro"
-          subtitle="Now that you're Pro, here's what's new to try"
+          title="New with Pro"
+          subtitle="A few things to try first"
           items={[
-            { label: 'Connect your bank automatically', done: accounts.some(a => a.plaid_account_id), path: '/accounts' },
-            { label: 'Try AI-powered CSV categorization', done: expenseTxns.some(t => t.auto_categorized), path: '/accounts' },
+            { label: 'Connect your bank', done: accounts.some(a => a.plaid_account_id), path: '/accounts' },
+            { label: 'Auto-categorize an imported CSV', done: expenseTxns.some(t => t.auto_categorized), path: '/accounts' },
             { label: 'Track a subscription', done: trackedSubs.length > 0, path: '/subscriptions' },
-            { label: 'Ask the AI Coach a question', done: localStorage.getItem(`stride-visited-coach-${user.id}`) === '1', path: '/coach' },
+            { label: 'Ask Coach a question', done: localStorage.getItem(`stride-visited-coach-${user.id}`) === '1', path: '/coach' },
           ]}
         />
       )}
 
-      {/* ── MONTH AT A GLANCE ── */}
-      <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
-        <p className="text-xs font-extrabold text-muted uppercase tracking-widest">
-          {isCurrentMonth ? 'This month' : monthLabel(viewMonth)} at a glance
-        </p>
-        <MonthFlipper value={viewMonth} onChange={setViewMonth} />
-      </div>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <StatCard label={isCurrentMonth ? 'Income this month' : 'Income'} value={fmt(monthInc)} Icon={ArrowUpRight}
-          sub={`${fmt(totalIncome)} all time`} onClick={() => navigate('/income')} />
-        <StatCard label={isCurrentMonth ? 'Spent this month' : 'Spent'} value={fmt(monthExp)} Icon={ArrowDownRight}
-          sub={`${fmt(totalExpenses)} all time`} onClick={() => navigate('/expenses')} />
-        <StatCard label={isCurrentMonth ? 'Net this month' : 'Net'} value={`${monthNet >= 0 ? '+' : '−'}${fmt(Math.abs(monthNet))}`} Icon={Wallet}
-          valueStyle={monthNet < 0 ? { color: 'var(--negative-strong)' } : undefined}
-          sub={monthNet >= 0 ? 'Cash positive' : 'Spending exceeds income'} />
-        <StatCard label="Savings rate" value={`${savingsPct}%`} Icon={PiggyBank}
-          sub={`Avg. last ${SAVINGS_RATE_MONTHS} months`} onClick={() => navigate('/analytics')} />
-      </div>
-
-      {/* ── SPENDING PLAN BAR ── */}
-      {monthInc > 0 && (
-        <div className="card p-5 mb-4">
-          <div className="flex items-center justify-between mb-3">
-            <p className="font-black text-primary">Spending Plan</p>
-            <p className="text-xs text-muted">{fmt(monthInc)} income {isCurrentMonth ? 'this month' : `in ${monthLabel(viewMonth)}`}</p>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-10 mb-10">
+        {/* 2 ── ACCOUNTS ── */}
+        <section>
+          <SectionHeader title="Accounts" action={<SeeAll to="/accounts" />} />
+          <div className="card px-5 py-1">
+            {accounts.length === 0 ? (
+              <EmptyState title="No accounts yet" sub="Add a checking account or card to see balances here.">
+                <Link to="/accounts" className="btn-secondary text-sm no-underline">Add an account</Link>
+              </EmptyState>
+            ) : (
+              <>
+                {accounts.slice(0, 4).map(acc => {
+                  const isCard = acc.type === 'Credit Card'
+                  return (
+                    <div key={acc.id} className="list-row">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-primary truncate">{acc.name}</p>
+                        <p className="text-xs text-muted truncate">{acc.type}{acc.institution ? ` · ${acc.institution}` : ''}{acc.card_last4 ? ` · ${acc.card_last4}` : ''}</p>
+                      </div>
+                      <Money value={isCard ? -(parseFloat(acc.balance) || 0) : acc.balance} className="text-sm font-semibold text-primary whitespace-nowrap" />
+                    </div>
+                  )
+                })}
+                <div className="list-row">
+                  <p className="text-sm text-muted">Total{acctOwed > 0 ? ' after cards' : ''}</p>
+                  <Money value={acctCash - acctOwed} className="text-sm font-semibold text-primary" />
+                </div>
+              </>
+            )}
           </div>
-          {planOverspent ? (
-            <>
-              <div className="w-full rounded-full overflow-hidden" style={{ height: 14, background: 'var(--negative)' }} />
-              <p className="text-xs mt-2" style={{ color: 'var(--negative-strong)' }}>
-                Spent {fmt(monthExp)} — {fmt(monthExp - monthInc)} over this month's income.
-              </p>
-            </>
-          ) : (
-            <>
-              <div className="w-full flex rounded-full overflow-hidden" style={{ height: 14, background: 'var(--input-bg)' }}>
-                {planSpentPct > 0 && <div style={{ width: `${planSpentPct}%`, background: 'var(--negative)' }} title={`Spent: ${fmt(monthExp)}`} />}
-                {planBudgetedPct > 0 && <div style={{ width: `${planBudgetedPct}%`, background: 'var(--warning)' }} title={`Budgeted, unspent: ${fmt(remainingBudgeted)}`} />}
-                {planLeftoverPct > 0 && <div style={{ width: `${planLeftoverPct}%`, background: 'var(--positive)' }} title={`Unassigned: ${fmt(planLeftoverAmt)}`} />}
-              </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs">
-                <span className="flex items-center gap-1.5 text-muted"><span className="w-2 h-2 rounded-full inline-block" style={{ background: 'var(--negative)' }} /> Spent · {fmt(monthExp)}</span>
-                {remainingBudgeted > 0 && (
-                  <span className="flex items-center gap-1.5 text-muted"><span className="w-2 h-2 rounded-full inline-block" style={{ background: 'var(--warning)' }} /> Budgeted, unspent · {fmt(remainingBudgeted)}</span>
-                )}
-                <span className="flex items-center gap-1.5 text-muted"><span className="w-2 h-2 rounded-full inline-block" style={{ background: 'var(--positive)' }} /> Unassigned · {fmt(planLeftoverAmt)}</span>
-              </div>
-            </>
-          )}
-        </div>
-      )}
+        </section>
 
-      <InsightsCard insights={insights} />
-
-      {/* ── CHARTS ROW ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-        {/* Spending by category */}
-        <div className="card p-5">
-          <div className="flex items-center justify-between mb-1">
-            <p className="font-black text-primary">Spending Breakdown</p>
-            <Link to="/analytics" className="text-xs text-muted no-underline hover:text-primary">Details →</Link>
-          </div>
-          <p className="text-muted text-xs mb-2">{fmt(totalExpenses)} across {plural(allExpenses.length, 'entry', 'entries')}</p>
-          {spendPieData.length > 0 ? (
-            <>
-              <ResponsiveContainer width="100%" height={190}>
-                <PieChart>
-                  <Pie data={spendPieData} dataKey="value" cx="50%" cy="50%" innerRadius={48} outerRadius={78} {...pieStrokeProps(dark)}
-                    activeIndex={spendActiveIndex} activeShape={renderActivePieSector(dark)}
-                    onMouseEnter={(_, i) => setSpendActiveIndex(i)}
-                    onMouseLeave={() => setSpendActiveIndex(null)}
-                    onClick={(_, i) => setSpendActiveIndex(prev => (prev === i ? null : i))}
-                    style={{ cursor: 'pointer' }}>
-                    {spendPieData.map((_, i) => (
-                      <Cell key={i} fill={pieColors[i % pieColors.length]} fillOpacity={pieCellOpacity(spendActiveIndex, i)} />
-                    ))}
-                  </Pie>
-                  {pieTooltip}
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="space-y-1 mt-1">
-                {spendPieData.slice(0, 4).map((c, i) => (
-                  <div key={c.name} className="flex justify-between text-xs" style={{ opacity: pieCellOpacity(spendActiveIndex, i) }}>
-                    <span className="flex items-center gap-1.5 min-w-0">
-                      <span className="w-2 h-2 rounded-full inline-block flex-shrink-0" style={{ background: pieColors[i % pieColors.length] }} />
-                      <span className="text-muted truncate">{c.name}</span>
-                    </span>
-                    <span className="font-semibold text-primary tnum">{fmt(c.value)}</span>
+        {/* 3 ── UPCOMING BILLS ── */}
+        {upcomingBills && (
+          <section>
+            <SectionHeader title="Upcoming bills" action={<SeeAll to="/subscriptions" />} />
+            <div className="card px-5 py-1">
+              {billCtx.loading ? (
+                <div className="py-4 space-y-3"><Sk h={14} w="70%" /><Sk h={14} w="55%" /><Sk h={14} w="62%" /></div>
+              ) : upcomingBills.length === 0 ? (
+                <EmptyState title="Nothing due soon" sub="Bills we spot in your transactions over the next 30 days will show here." />
+              ) : (
+                upcomingBills.slice(0, 4).map(c => (
+                  <div key={c.key} className="list-row">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <MerchantLogo name={c.name} size={32} FallbackIcon={CalendarDays} />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-primary truncate">{tidyName(c.name)}</p>
+                        <p className="text-xs text-muted">{whenLabel(c.daysAway)} · {new Date(c.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</p>
+                      </div>
+                    </div>
+                    <Money value={c.amount} className="text-sm font-semibold text-primary whitespace-nowrap" />
                   </div>
-                ))}
-              </div>
-            </>
-          ) : (
-            <EmptyState Icon={ArrowDownRight} title="No spending yet" sub="Add expenses to see where your money goes." />
-          )}
-        </div>
+                ))
+              )}
+            </div>
+          </section>
+        )}
 
-        {/* Income by source */}
-        <div className="card p-5">
-          <div className="flex items-center justify-between mb-1">
-            <p className="font-black text-primary">Income Sources</p>
-            <Link to="/income" className="text-xs text-muted no-underline hover:text-primary">Details →</Link>
-          </div>
-          <p className="text-muted text-xs mb-2">{fmt(totalIncome)} from {pieData.length} source{pieData.length !== 1 ? 's' : ''}</p>
-          {pieData.length > 0 ? (
-            <>
-              <ResponsiveContainer width="100%" height={190}>
-                <PieChart>
-                  <Pie data={pieData} dataKey="value" cx="50%" cy="50%" innerRadius={48} outerRadius={78} {...pieStrokeProps(dark)}
-                    activeIndex={pieActiveIndex} activeShape={renderActivePieSector(dark)}
-                    onMouseEnter={(_, i) => setPieActiveIndex(i)}
-                    onMouseLeave={() => setPieActiveIndex(null)}
-                    onClick={(_, i) => setPieActiveIndex(prev => (prev === i ? null : i))}
-                    style={{ cursor: 'pointer' }}>
-                    {pieData.map((_, i) => (
-                      <Cell key={i} fill={pieColors[i % pieColors.length]} fillOpacity={pieCellOpacity(pieActiveIndex, i)} />
-                    ))}
-                  </Pie>
-                  {pieTooltip}
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="space-y-1 mt-1">
-                {pieData.slice(0, 4).map((c, i) => (
-                  <div key={c.name} className="flex justify-between text-xs" style={{ opacity: pieCellOpacity(pieActiveIndex, i) }}>
-                    <span className="flex items-center gap-1.5 min-w-0">
-                      <span className="w-2 h-2 rounded-full inline-block flex-shrink-0" style={{ background: pieColors[i % pieColors.length] }} />
-                      <span className="text-muted truncate">{c.name}</span>
-                    </span>
-                    <span className="font-semibold text-primary tnum">{fmt(c.value)}</span>
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : (
-            <EmptyState Icon={ArrowUpRight} title="No income yet" sub="Add income entries to see your sources." />
-          )}
-        </div>
-      </div>
-
-      {/* ── BUDGET + ACTIVITY ROW ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-        {/* Budget Overview */}
-        <div className="card p-5">
-          <div className="flex items-center justify-between mb-4">
-            <p className="font-black text-primary">Budget Overview</p>
-            <span className="text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1"
-              style={{ background: surplus >= 0 ? 'var(--positive-bg)' : 'var(--negative-bg)', color: surplus >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
-              {surplus >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />} {fmt(Math.abs(surplus))} {surplus >= 0 ? 'surplus' : 'deficit'}
-            </span>
-          </div>
-          {allExpenses.length === 0 ? (
-            <EmptyState Icon={Wallet} title="No budget data yet" sub="Add some expenses to see category totals here." />
-          ) : (
-            <div className="space-y-3">
-              {sorted.slice(0, 4).map(([cat, amt]) => (
-                <div key={cat}>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span className="text-primary font-semibold">{cat}</span>
-                    <span className="text-muted tnum">{fmt(amt)}</span>
-                  </div>
-                  <div className="progress-bar">
-                    <div className="progress-fill" style={{ width: `${Math.min(100, (amt / totalExpenses) * 100)}%` }}></div>
+        {/* 4 ── SPENDING THIS MONTH (the one chart) ── */}
+        <section>
+          <SectionHeader title="Spending this month" action={<SeeAll to="/analytics">See details</SeeAll>} />
+          <div className="card p-5">
+            {monthSpendPie.length > 0 ? (
+              <div className="flex flex-col sm:flex-row sm:items-center gap-6">
+                <div className="relative mx-auto sm:mx-0 flex-shrink-0" style={{ width: 168, height: 168 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={monthSpendPie} dataKey="value" cx="50%" cy="50%" innerRadius={58} outerRadius={80} {...pieStrokeProps(dark)}
+                        activeIndex={spendActiveIndex} activeShape={renderActivePieSector(dark)}
+                        onMouseEnter={(_, i) => setSpendActiveIndex(i)}
+                        onMouseLeave={() => setSpendActiveIndex(null)}
+                        onClick={(_, i) => setSpendActiveIndex(prev => (prev === i ? null : i))}
+                        style={{ cursor: 'pointer' }}>
+                        {monthSpendPie.map((_, i) => (
+                          <Cell key={i} fill={pieColors[i % pieColors.length]} fillOpacity={pieCellOpacity(spendActiveIndex, i)} />
+                        ))}
+                      </Pie>
+                      {pieTooltip}
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                    <span className="text-xs text-muted">Spent</span>
+                    <span className="text-base font-semibold text-primary tnum">{fmt(monthSpendTotal)}</span>
                   </div>
                 </div>
-              ))}
-              <Link to="/goals" className="text-xs text-muted no-underline hover:text-primary inline-block pt-1">
-                Set monthly limits in Goals & Budgets →
-              </Link>
-            </div>
-          )}
-        </div>
-
-        {/* Recent Activity */}
-        <div className="card p-5">
-          <div className="flex items-center justify-between mb-2">
-            <p className="font-black text-primary">Recent Activity</p>
-            <Link to="/accounts" className="text-xs text-muted no-underline hover:text-primary">All transactions →</Link>
+                <div className="flex-1 min-w-0">
+                  {monthSpendPie.slice(0, 5).map((c, i) => (
+                    <div key={c.name} className="flex justify-between gap-3 text-sm py-1.5" style={{ opacity: pieCellOpacity(spendActiveIndex, i) }}>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span className="w-2 h-2 rounded-full inline-block flex-shrink-0" style={{ background: pieColors[i % pieColors.length] }} />
+                        <span className="text-muted truncate">{c.name}</span>
+                      </span>
+                      <span className="font-medium text-primary tnum">{fmt(c.value)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <EmptyState title="No spending yet this month" sub="Add an expense or import transactions to see where your money goes." />
+            )}
           </div>
-          {recentActivity.length === 0 ? (
-            <EmptyState Icon={BarChart3} title="No activity yet" sub="Your latest income and expenses will show up here." />
-          ) : (
-            <div>
-              {recentActivity.map(item => {
-                const amountText = `${item.kind === 'income' ? '+' : '-'}${fmt(item.amount)}`
-                const amountColor = item.kind === 'income' ? 'var(--text-primary)' : 'var(--negative-strong)'
+        </section>
+
+        {/* 5 ── RECENT TRANSACTIONS ── */}
+        <section>
+          <SectionHeader title="Recent transactions" action={<SeeAll to="/accounts" />} />
+          <div className="card px-5 py-1">
+            {recentActivity.length === 0 ? (
+              <EmptyState title="No transactions yet" sub="Your latest income and expenses will show up here." />
+            ) : (
+              recentActivity.map(item => {
+                const amountText = `${item.kind === 'income' ? '+' : '\u2212'}${fmt(item.amount)}`
+                const amountColor = item.kind === 'income' ? 'var(--positive)' : 'var(--text-primary)'
                 const open = openActivityKey === item.rowKey
                 return (
                   <TransactionRow key={item.rowKey}
                     expanded={open}
                     onToggle={() => setOpenActivityKey(open ? null : item.rowKey)}
-                    logo={<MerchantLogo name={item.title} size={36}
-                      FallbackIcon={item.kind === 'income' ? ArrowUpRight : ArrowDownRight}
-                      fallbackBg={item.kind === 'income' ? 'var(--positive-bg)' : 'var(--negative-bg)'}
-                      fallbackColor={item.kind === 'income' ? 'var(--positive)' : 'var(--negative)'} />}
+                    logo={<MerchantLogo name={item.title} size={32}
+                      FallbackIcon={item.kind === 'income' ? ArrowUpRight : ArrowDownRight} />}
                     title={item.title}
                     meta={fmtDate(item.date)}
                     amountText={amountText}
@@ -538,31 +407,150 @@ export default function Dashboard() {
                     details={buildTxnDetails(item, { title: item.title, amountText, amountColor })}
                   />
                 )
-              })}
-            </div>
+              })
+            )}
+          </div>
+        </section>
+      </div>
+
+      {/* ── MORE INSIGHTS (collapsed by default) ── */}
+      <div className="flex justify-center mb-10">
+        <button className="btn-secondary text-sm" onClick={() => toggleMore(!showMore)} aria-expanded={showMore}>
+          {showMore ? 'Hide insights' : 'See more insights'}
+          <ChevronDown size={16} style={{ transform: showMore ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s ease-out' }} />
+        </button>
+      </div>
+
+      {showMore && (
+        <div className="page-enter">
+          <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
+            <h2 className="section-heading">{isCurrentMonth ? 'This month' : monthLabel(viewMonth)}</h2>
+            <MonthFlipper value={viewMonth} onChange={setViewMonth} />
+          </div>
+          <div className="card grid grid-cols-2 lg:grid-cols-4 mb-10 stat-strip">
+            <StatCard plain label="Income" value={<Money value={monthInc} />} sub={`${fmt(totalIncome)} all time`} onClick={() => navigate('/income')} />
+            <StatCard plain label="Spent" value={<Money value={monthExp} />} sub={`${fmt(totalExpenses)} all time`} onClick={() => navigate('/expenses')} />
+            <StatCard plain label="Net" value={<Money value={monthNet} signed />}
+              valueStyle={{ color: monthNet < 0 ? 'var(--negative-strong)' : 'var(--positive)' }}
+              sub={monthNet >= 0 ? 'More in than out' : 'More out than in'} />
+            <StatCard plain label="Savings rate" value={`${savingsPct}%`} sub={`Average, last ${SAVINGS_RATE_MONTHS} months`} onClick={() => navigate('/analytics')} />
+          </div>
+
+          {monthInc > 0 && (
+            <section className="mb-10">
+              <SectionHeader title="Spending plan" />
+              <div className="card p-5">
+                <p className="text-sm text-muted mb-3">{fmt(monthInc)} income {isCurrentMonth ? 'this month' : `in ${monthLabel(viewMonth)}`}</p>
+                {planOverspent ? (
+                  <>
+                    <div className="w-full rounded-full overflow-hidden" style={{ height: 8, background: 'var(--negative)' }} />
+                    <p className="text-sm mt-3" style={{ color: 'var(--negative-strong)' }}>
+                      You spent {fmt(monthExp)}, which is {fmt(monthExp - monthInc)} more than this month's income.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="w-full flex rounded-full overflow-hidden" style={{ height: 8, background: 'var(--progress-track)' }}>
+                      {planSpentPct > 0 && <div style={{ width: `${planSpentPct}%`, background: 'var(--accent)' }} title={`Spent: ${fmt(monthExp)}`} />}
+                      {planBudgetedPct > 0 && <div style={{ width: `${planBudgetedPct}%`, background: 'var(--accent)', opacity: 0.4 }} title={`Budgeted, unspent: ${fmt(remainingBudgeted)}`} />}
+                    </div>
+                    <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-sm">
+                      <span className="flex items-center gap-2 text-muted"><span className="w-2 h-2 rounded-full inline-block" style={{ background: 'var(--accent)' }} /> Spent <span className="text-primary tnum">{fmt(monthExp)}</span></span>
+                      {remainingBudgeted > 0 && (
+                        <span className="flex items-center gap-2 text-muted"><span className="w-2 h-2 rounded-full inline-block" style={{ background: 'var(--accent)', opacity: 0.4 }} /> Budgeted <span className="text-primary tnum">{fmt(remainingBudgeted)}</span></span>
+                      )}
+                      <span className="flex items-center gap-2 text-muted"><span className="w-2 h-2 rounded-full inline-block" style={{ background: 'var(--progress-track)' }} /> Unassigned <span className="text-primary tnum">{fmt(planLeftoverAmt)}</span></span>
+                    </div>
+                  </>
+                )}
+              </div>
+            </section>
           )}
+
+          <InsightsCard insights={insights} />
+          {proLocked && !txLoading && <FreeInsightCard userId={user.id} rows={insightRows} />}
+          <MonthlyRecap recap={recap} storageKey={`stride-recap-hidden-${user.id}`} />
+          <StrideSavingsCard />
+
+          {!proLocked && priceIncreasedSubs.length > 0 && (
+            <Link to="/subscriptions" className="card card-tap no-underline flex items-center justify-between gap-3 p-5 mb-10">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-primary">Price changes</p>
+                <p className="text-sm text-muted">{plural(priceIncreasedSubs.length, 'subscription')} went up recently{renewingSoonSubs.length > 0 ? ` · ${renewingSoonSubs.length} renewing this week` : ''}</p>
+              </div>
+              <ChevronRight size={16} className="text-muted flex-shrink-0" />
+            </Link>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-10 mb-10">
+            <section>
+              <SectionHeader title="Income sources" action={<SeeAll to="/income" />} />
+              <div className="card p-5">
+                {pieData.length > 0 ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-6">
+                    <div className="mx-auto sm:mx-0 flex-shrink-0" style={{ width: 168, height: 168 }}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie data={pieData} dataKey="value" cx="50%" cy="50%" innerRadius={58} outerRadius={80} {...pieStrokeProps(dark)}
+                            activeIndex={pieActiveIndex} activeShape={renderActivePieSector(dark)}
+                            onMouseEnter={(_, i) => setPieActiveIndex(i)}
+                            onMouseLeave={() => setPieActiveIndex(null)}
+                            onClick={(_, i) => setPieActiveIndex(prev => (prev === i ? null : i))}
+                            style={{ cursor: 'pointer' }}>
+                            {pieData.map((_, i) => (
+                              <Cell key={i} fill={pieColors[i % pieColors.length]} fillOpacity={pieCellOpacity(pieActiveIndex, i)} />
+                            ))}
+                          </Pie>
+                          {pieTooltip}
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      {pieData.slice(0, 5).map((c, i) => (
+                        <div key={c.name} className="flex justify-between gap-3 text-sm py-1.5" style={{ opacity: pieCellOpacity(pieActiveIndex, i) }}>
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span className="w-2 h-2 rounded-full inline-block flex-shrink-0" style={{ background: pieColors[i % pieColors.length] }} />
+                            <span className="text-muted truncate">{c.name}</span>
+                          </span>
+                          <span className="font-medium text-primary tnum">{fmt(c.value)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <EmptyState title="No income yet" sub="Add income to see where it comes from." />
+                )}
+              </div>
+            </section>
+
+            <section>
+              <SectionHeader title="Where it goes" action={<SeeAll to="/goals">Set budgets</SeeAll>} />
+              <div className="card p-5">
+                {allExpenses.length === 0 ? (
+                  <EmptyState title="Nothing to show yet" sub="Add some expenses to see totals by category." />
+                ) : (
+                  <div className="space-y-4">
+                    <p className="text-sm text-muted">
+                      All time, you've {surplus >= 0 ? 'kept' : 'overspent by'} <span className="tnum font-medium" style={{ color: surplus >= 0 ? 'var(--positive)' : 'var(--negative-strong)' }}>{fmt(Math.abs(surplus))}</span>.
+                    </p>
+                    {sorted.slice(0, 4).map(([cat, amt]) => (
+                      <div key={cat}>
+                        <div className="flex justify-between text-sm mb-1.5">
+                          <span className="text-primary">{cat}</span>
+                          <span className="text-muted tnum">{fmt(amt)}</span>
+                        </div>
+                        <div className="progress-bar">
+                          <div className="progress-fill" style={{ width: `${Math.min(100, (amt / totalExpenses) * 100)}%` }}></div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
         </div>
-      </div>
-
-      {/* ── QUICK ACCESS ── */}
-      <SectionTitle>Quick access</SectionTitle>
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
-        {QUICK_ACCESS.map(a => {
-          const tile = (
-            <div className="card card-tap p-4 h-full" role="link" tabIndex={0}
-              onClick={() => navigate(a.path)}
-              onKeyDown={e => { if (e.key === 'Enter') navigate(a.path) }}>
-              <div className="icon-chip mb-3" style={{ width: 36, height: 36 }}><a.Icon size={17} /></div>
-              <p className="font-black text-primary text-sm">{a.label}</p>
-              <p className="text-muted text-xs mt-0.5">{a.label === 'Goals' ? `${goals.length} in progress` : a.sub}</p>
-            </div>
-          )
-          return a.pro
-            ? <ProLock key={a.label} feature={a.pro} className="h-full">{tile}</ProLock>
-            : <div key={a.label}>{tile}</div>
-        })}
-      </div>
-
+      )}
     </div>
   )
 }

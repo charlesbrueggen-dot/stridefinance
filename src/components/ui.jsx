@@ -1,6 +1,36 @@
 // src/components/ui.jsx
 // Shared presentational building blocks for the redesigned pages.
 // Purely visual — no data logic lives here.
+import { Link } from 'react-router-dom'
+import { fmtCurrency } from '../lib/format'
+
+/** A money amount with the cents set smaller and muted ($1,240.50 → "$1,240" + ".50").
+ *  `signed` adds a + for positive values; negatives always get a true minus sign. */
+export function Money({ value, signed = false, className = '', style, cents = true }) {
+  const n = Number(value) || 0
+  const [whole, frac] = fmtCurrency(Math.abs(n)).split('.')
+  const sign = n < 0 ? '−' : signed && n > 0 ? '+' : ''
+  return (
+    <span className={`tnum ${className}`} style={style}>
+      {sign}{whole}{cents && frac != null && <span className="money-cents">.{frac}</span>}
+    </span>
+  )
+}
+
+/** Header row for a section on a page: small title on the left, optional link/action right. */
+export function SectionHeader({ title, action }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 mb-3">
+      <h2 className="section-heading">{title}</h2>
+      {action}
+    </div>
+  )
+}
+
+/** Plain "See all" style link used in section headers. */
+export function SeeAll({ to, children = 'See all' }) {
+  return <Link to={to} className="see-all">{children}</Link>
+}
 
 /** Standard page header: title + subtitle on the left, action buttons on the right. */
 export function PageHeader({ title, subtitle, children }) {
@@ -15,20 +45,24 @@ export function PageHeader({ title, subtitle, children }) {
   )
 }
 
-/** Small metric card. `Icon` optional; `tone` colors a slim left accent bar. */
-export function StatCard({ label, value, sub, Icon, tone, onClick, valueStyle }) {
+/** Small metric. Label, number, optional sub line. No accent stripes: if a value
+ *  needs color (up/down), pass it through `valueStyle` so only the number changes.
+ *  `plain` drops the card frame, for metrics laid out inside one shared card.
+ *  (`tone` and `Icon` are accepted for older call sites and ignored.) */
+// eslint-disable-next-line no-unused-vars
+export function StatCard({ label, value, sub, Icon, tone, onClick, valueStyle, plain = false }) {
+  const interactive = !!onClick
   return (
     <div
-      className={`card p-4 ${onClick ? 'card-tap' : ''}`}
+      className={`${plain ? 'stat-plain' : 'card'} p-5 ${interactive ? 'card-tap' : ''}`}
       onClick={onClick}
-      style={{ borderLeft: tone ? `3px solid ${tone}` : undefined }}
+      role={interactive ? 'link' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      onKeyDown={interactive ? e => { if (e.key === 'Enter') onClick() } : undefined}
     >
-      <div className="flex items-center gap-1.5 mb-1">
-        {Icon && <Icon size={13} className="text-muted" />}
-        <p className="text-muted text-xs font-semibold">{label}</p>
-      </div>
-      <p className="text-xl sm:text-2xl font-black text-primary tnum" style={valueStyle}>{value}</p>
-      {sub && <div className="text-xs text-muted mt-0.5">{sub}</div>}
+      <p className="text-muted text-sm font-medium mb-1.5">{label}</p>
+      <p className="stat-value text-primary tnum" style={valueStyle}>{value}</p>
+      {sub && <div className="text-xs text-muted mt-1">{sub}</div>}
     </div>
   )
 }
