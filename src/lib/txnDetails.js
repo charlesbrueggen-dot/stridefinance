@@ -28,7 +28,6 @@ export function formatFullDate(dateStr) {
 const SOURCE_LABELS = {
   csv_import: 'Imported from file',
   plaid: 'Bank sync',
-  teller: 'Bank sync',
   manual: 'Added manually',
 }
 

@@ -6,8 +6,8 @@
 // never poll. Pulls accounts + transactions for one Item through
 // _plaid-client.js and mirrors them into Supabase.
 //
-// Balances: Plaid transactions carry no running balance (that was a Teller
-// field), so each account's balance comes from /accounts/get — free with
+// Balances: Plaid transactions carry no running balance, so each account's
+// balance comes from /accounts/get — free with
 // Transactions, and refreshed by Plaid on the same schedule as the
 // transactions. The paid /accounts/balance/get and /transactions/refresh
 // endpoints are never called.
@@ -33,7 +33,7 @@ export function colorForType(type) {
 
 // ── Sign convention ───────────────────────────────────────────────────────────
 // Plaid convention: amount > 0 = money OUT (expense), amount < 0 = money IN
-// (income) — the OPPOSITE of Teller's convention. This is deliberately
+// (income). This is deliberately
 // separate from src/lib/txSign.js's normalizeSignedAmount, which is shared
 // with the (unrelated) CSV importer and assumes the other sign convention.
 export function normalizePlaidAmount(rawAmount) {
@@ -244,7 +244,7 @@ export function classifyTransaction(pfc, kind) {
 //    SYNC_COOLDOWN_MS above.
 // 2. Upserts the item's accounts, with balance read straight from
 //    /accounts/get's cached value (no per-call cost, no running-balance
-//    derivation needed the way Teller required).
+//    derivation).
 // 3. Loops /transactions/sync (cursor-based) until has_more is false,
 //    upserting added+modified transactions and deleting removed ones.
 // 4. Persists the new cursor + last_synced_at on the item.
@@ -263,8 +263,9 @@ export async function syncItem(supabase, item, { ignoreCooldown = false } = {}) 
     }
   }
 
-  // Claim this sync BEFORE calling Plaid (not after) — see the equivalent
-  // comment in the old Teller _sync-core.js for why.
+  // Claim this sync BEFORE calling Plaid (not after), so two overlapping
+  // triggers (webhook + manual refresh) can't both pass the cooldown check
+  // and sync the same item twice.
   await supabase
     .from('plaid_items')
     .update({ last_synced_at: new Date().toISOString() })
@@ -278,7 +279,7 @@ export async function syncItem(supabase, item, { ignoreCooldown = false } = {}) 
   for (const pa of plaidAccounts) {
     const type = mapPlaidAccountType(pa.type, pa.subtype)
     // Plaid convention: for credit accounts, `current` is already positive =
-    // amount owed, so no sign inversion is needed there (unlike Teller). For
+    // amount owed, so no sign inversion is needed there. For
     // asset accounts (checking/savings/etc.) the raw signed value is kept as-is
     // — Math.abs'ing it here would hide a legitimate overdraft (negative
     // balance) behind a false-positive number.

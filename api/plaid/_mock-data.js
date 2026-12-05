@@ -4,7 +4,7 @@
 // Used by _plaid-client.js while PLAID_USE_MOCKS is on, so the entire
 // enroll -> sync -> UI flow can be built and tested without Plaid credentials.
 //
-// Sign convention (opposite of the old Teller mocks!): Plaid's `amount` is
+// Sign convention: Plaid's `amount` is
 // positive when money leaves the account (a purchase/debit) and negative
 // when money comes in (a deposit/credit) — see normalizePlaidAmount in
 // _sync-core.js.

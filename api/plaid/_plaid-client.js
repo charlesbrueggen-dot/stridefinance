@@ -72,8 +72,8 @@
 //   ./_mock-data.js and never makes a network call. This lets the whole
 //   enroll -> sync -> display flow run end-to-end with no credentials.
 //
-// TODO ── Plaid sandbox is instant/self-serve (no approval wait, unlike
-// Teller) — https://dashboard.plaid.com/signup. Test the full flow against
+// TODO ── Plaid sandbox is instant/self-serve (no approval wait) —
+// https://dashboard.plaid.com/signup. Test the full flow against
 // PLAID_ENV=sandbox (with Plaid's `user_good` / `pass_good` test credentials)
 // before ever touching development/production. Set these env vars in Vercel
 // (Project → Settings → Environment Variables) and locally for `vercel dev`:
@@ -87,8 +87,7 @@
 // Notes on the real API (https://plaid.com/docs/api/):
 //   - Base URL varies by PLAID_ENV: sandbox.plaid.com / development.plaid.com /
 //     production.plaid.com
-//   - Auth is `PLAID-CLIENT-ID` / `PLAID-SECRET` headers on every request (no
-//     mTLS certificate needed, unlike Teller)
+//   - Auth is `PLAID-CLIENT-ID` / `PLAID-SECRET` headers on every request
 // ═════════════════════════════════════════════════════════════════════════════
 import crypto from 'crypto'
 import { mockAccounts, mockSync, mockItem, mockProductItem, mockHoldings, mockLiabilities } from './_mock-data.js'

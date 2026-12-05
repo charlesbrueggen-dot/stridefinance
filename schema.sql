@@ -110,12 +110,11 @@ create policy "Users can manage own loans" on loans for all using (auth.uid() = 
 
 -- ACCOUNT_TRANSACTIONS (Plaid-synced + manually entered + CSV-imported transactions)
 -- This table existed in production but was never scripted here — it was already being
--- ALTERed by the Teller/CSV-dedupe migrations below without ever having been CREATEd in
--- this file. This is its pre-Teller-migration base shape; reverse-engineered from the
+-- ALTERed by the CSV-dedupe migrations below without ever having been CREATEd in
+-- this file. This is its original base shape; reverse-engineered from the
 -- live schema on 2026-07-17 (via information_schema + pg_policies) so this file is a
 -- complete, accurate reference again. plaid_transaction_id, status, and the 'plaid'
--- source_type value are added by the Plaid migration block below (which superseded the
--- original Teller migration block's teller_txn_id/running_balance columns on 2026-07-19).
+-- source_type value are added by the Plaid migration block below (2026-07-19).
 create table if not exists account_transactions (
   id uuid default gen_random_uuid() primary key,
   user_id uuid references auth.users(id) on delete cascade not null,
@@ -153,9 +152,7 @@ create trigger trg_acct_txn_updated_at before update on account_transactions
 
 -- =============================================
 -- PLAID BANK SYNC (migration: replace_teller_with_plaid, applied 2026-07-19)
--- Replaces the Teller integration, which never left mock mode in production
--- (account approval never came through) — this was a pure rename/reshape,
--- not a data migration; see api/plaid/_sync-core.js for the sync logic.
+-- A schema reshape, not a data migration; see api/plaid/_sync-core.js for the sync logic.
 -- Already applied to the live database; kept here so the schema file stays a
 -- complete reference.
 -- =============================================
@@ -195,9 +192,7 @@ alter table accounts add column if not exists plaid_account_id text;
 alter table accounts add column if not exists plaid_item_id uuid references plaid_items(id) on delete set null;
 alter table accounts add constraint accounts_user_plaid_account_unique unique (user_id, plaid_account_id);
 
--- Plaid columns on account_transactions. Unlike Teller (which required
--- deriving balance from each transaction's running_balance to avoid a paid
--- Balance endpoint), Plaid's /accounts/get returns each account's cached
+-- Plaid columns on account_transactions. Plaid's /accounts/get returns each account's cached
 -- balance for free — so there's no running_balance column here at all.
 alter table account_transactions add column if not exists plaid_transaction_id text unique;
 alter table account_transactions add column if not exists status text default 'posted' check (status in ('posted', 'pending'));
@@ -217,7 +212,7 @@ alter table account_transactions add constraint account_transactions_source_type
 -- statement idempotent via upsert(..., { onConflict: 'user_id,external_id' }).
 -- Must be a full (non-partial) constraint — PostgREST's upsert ON CONFLICT
 -- inference can't target a partial index. Postgres already treats NULLs as
--- distinct in unique constraints, so rows from teller/manual sources (which
+-- distinct in unique constraints, so rows from manual sources (which
 -- never set external_id) can still repeat freely without a partial predicate.
 alter table account_transactions add constraint account_transactions_user_external_id_key unique (user_id, external_id);
 

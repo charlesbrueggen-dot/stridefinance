@@ -81,7 +81,7 @@ describe('mapPlaidAccountType', () => {
 })
 
 describe('normalizePlaidAmount', () => {
-  it('uses the opposite sign convention from Teller/CSV: positive = expense, negative = income', () => {
+  it('uses the opposite sign convention from CSV: positive = expense, negative = income', () => {
     expect(normalizePlaidAmount(42.5)).toEqual({ amount: 42.5, kind: 'expense' })
     expect(normalizePlaidAmount(-42.5)).toEqual({ amount: 42.5, kind: 'income' })
   })
