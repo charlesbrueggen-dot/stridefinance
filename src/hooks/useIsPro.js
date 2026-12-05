@@ -15,6 +15,11 @@ import { supabase } from '../lib/supabase'
 export const FORCE_FREE_KEY = 'stride-force-free'
 export const FORCE_PRO_KEY = 'stride-force-pro'
 
+// The free "view as Pro" unlock only works in local development (`npm run
+// dev`). Its password ships inside the browser code, so on the live site
+// anyone could read it and give themselves Pro for free.
+export const FREE_PRO_UNLOCK_ALLOWED = import.meta.env.DEV
+
 export function useIsPro(userId) {
   const [isPro, setIsPro] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -28,7 +33,7 @@ export function useIsPro(userId) {
         .eq('user_id', userId).eq('status', 'active').maybeSingle()
       if (cancelled) return
       const forcedFree = localStorage.getItem(FORCE_FREE_KEY) === '1'
-      const forcedPro = localStorage.getItem(FORCE_PRO_KEY) === '1'
+      const forcedPro = FREE_PRO_UNLOCK_ALLOWED && localStorage.getItem(FORCE_PRO_KEY) === '1'
       setIsPro((!!data || forcedPro) && !forcedFree)
       setLoading(false)
     }

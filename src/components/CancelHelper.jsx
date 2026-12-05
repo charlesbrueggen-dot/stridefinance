@@ -72,7 +72,7 @@ export default function CancelHelper({ charge, onClose }) {
               {fmt(charge.amount)} {charge.frequency || 'monthly'}. Stride can't cancel this with the company for you,
               but you can do it on their site and keep track here.
             </p>
-            {charge.cancelUrl && (
+            {/^https:\/\//i.test(charge.cancelUrl || '') && (
               <a href={charge.cancelUrl} target="_blank" rel="noopener noreferrer"
                 className="btn-secondary w-full justify-center mb-2 no-underline">
                 <ExternalLink size={15} /> {isSearch ? `Search how to cancel ${name}` : `Open ${name}'s cancel page`}

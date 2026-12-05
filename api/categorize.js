@@ -23,6 +23,8 @@ import { isUserPro } from './_requirePro.js'
 import { verifyCaller } from './_supabase.js'
 
 const MODEL = 'claude-haiku-4-5-20251001'
+const MAX_BATCH = 100
+const MAX_TEXT = 200 // characters kept from each description / merchant
 
 // Mirrors CATEGORIES/INCOME_SOURCES in src/pages/Accounts.jsx exactly — keep
 // these in sync if that taxonomy ever changes.
@@ -85,6 +87,11 @@ export default async function handler(req, res) {
   if (!Array.isArray(transactions) || transactions.length === 0) {
     return res.status(400).json({ error: { message: 'transactions (non-empty array) required' } })
   }
+  // The app sends batches of 50 (src/pages/Import.jsx). A cap stops one
+  // request from sending a huge list and running up the Anthropic bill.
+  if (transactions.length > MAX_BATCH) {
+    return res.status(400).json({ error: { message: `At most ${MAX_BATCH} transactions per request` } })
+  }
   if (!(await verifyCaller(req, userId))) {
     return res.status(401).json({ error: { message: 'Not authenticated as this user' } })
   }
@@ -109,7 +116,10 @@ export default async function handler(req, res) {
         messages: [{
           role: 'user',
           content: JSON.stringify(transactions.map(t => ({
-            id: String(t.id), description: t.description || '', merchant: t.merchant || '', kind: t.kind,
+            id: String(t?.id).slice(0, 100),
+            description: String(t?.description || '').slice(0, MAX_TEXT),
+            merchant: String(t?.merchant || '').slice(0, MAX_TEXT),
+            kind: t?.kind === 'income' ? 'income' : 'expense',
           }))),
         }],
       }),

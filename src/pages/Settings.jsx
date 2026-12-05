@@ -13,7 +13,7 @@ import { fmtDate } from '../lib/format'
 import { useAuth } from '../App'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '../components/ui'
-import { FORCE_FREE_KEY, FORCE_PRO_KEY } from '../hooks/useIsPro'
+import { FORCE_FREE_KEY, FORCE_PRO_KEY, FREE_PRO_UNLOCK_ALLOWED } from '../hooks/useIsPro'
 import { useHousehold } from '../hooks/useHousehold'
 import { useBillAlerts } from '../components/BillAlerts'
 
@@ -30,7 +30,7 @@ const CLEAR_DATA_TABLES = [
 const CLEAR_CONFIRM_PHRASE = 'DELETE'
 // DEV-TESTING-TOGGLE: gates the local "give Pro for free" preview below.
 // Remove alongside FORCE_PRO_KEY before shipping publicly.
-const DEV_PRO_PASSWORD = 'devtool'
+const DEV_PRO_PASSWORD = import.meta.env.DEV ? 'devtool' : null
 
 function SettingsSection({ Icon, title, children }) {
   return (
@@ -145,7 +145,7 @@ export default function Settings() {
   // FORCE_FREE_KEY/FORCE_PRO_KEY in src/hooks/useIsPro.js before shipping
   // publicly.
   const [forcedFree, setForcedFree] = useState(() => localStorage.getItem(FORCE_FREE_KEY) === '1')
-  const [forcedPro, setForcedPro] = useState(() => localStorage.getItem(FORCE_PRO_KEY) === '1')
+  const [forcedPro, setForcedPro] = useState(() => FREE_PRO_UNLOCK_ALLOWED && localStorage.getItem(FORCE_PRO_KEY) === '1')
   const isPro = (realIsPro || forcedPro) && !forcedFree
 
   const toggleForcedFree = () => {
@@ -166,7 +166,7 @@ export default function Settings() {
 
   const handleProPasswordSubmit = e => {
     e.preventDefault()
-    if (proPassword !== DEV_PRO_PASSWORD) {
+    if (!FREE_PRO_UNLOCK_ALLOWED || proPassword !== DEV_PRO_PASSWORD) {
       setProPasswordError('Wrong password.')
       return
     }
@@ -353,8 +353,8 @@ export default function Settings() {
             <div style={{ borderTop: '1px solid var(--card-border)' }} className="pt-4">
               <label className="label">Have an invite code?</label>
               <form onSubmit={handleJoin} className="flex gap-2">
-                <input className="input-field flex-1" placeholder="e.g., A1B2C3" value={joinCode}
-                  onChange={e => setJoinCode(e.target.value.toUpperCase())} maxLength={6} />
+                <input className="input-field flex-1" placeholder="e.g., K7QM3XRP" value={joinCode}
+                  onChange={e => setJoinCode(e.target.value.toUpperCase())} maxLength={8} />
                 <button type="submit" disabled={joining || !joinCode.trim()} className="btn-secondary px-4">
                   {joining ? 'Joining…' : 'Join'}
                 </button>
@@ -447,9 +447,11 @@ export default function Settings() {
               <button onClick={handleUpgrade} disabled={upgrading} className="btn-primary text-sm">
                 {upgrading ? 'Redirecting…' : <>Upgrade for $6.99/mo</>}
               </button>
-              <button onClick={() => setShowProPasswordModal(true)} className="text-xs text-muted hover:text-primary underline">
-                Give Pro for free (testing)
-              </button>
+              {FREE_PRO_UNLOCK_ALLOWED && (
+                <button onClick={() => setShowProPasswordModal(true)} className="text-xs text-muted hover:text-primary underline">
+                  Give Pro for free (testing)
+                </button>
+              )}
             </div>
           )}
         </SettingsRow>

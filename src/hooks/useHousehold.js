@@ -8,8 +8,14 @@ import { supabase } from '../lib/supabase'
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 
+// 8 characters from a 31-letter alphabet (no 0/O/1/I/L to avoid mix-ups),
+// picked with the browser's secure random generator: about 850 billion
+// possible codes. Codes are single-use and redeeming is rate-limited (see
+// supabase/migrations/20261205120000_household_security.sql).
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 function generateCode() {
-  return Math.random().toString(36).slice(2, 8).toUpperCase()
+  const bytes = crypto.getRandomValues(new Uint8Array(8))
+  return Array.from(bytes, b => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('')
 }
 
 export function useHousehold(userId) {
@@ -73,7 +79,11 @@ export function useHousehold(userId) {
 
   const redeemInviteCode = async code => {
     const { data, error } = await supabase.rpc('redeem_household_invite', { p_code: code.trim().toUpperCase() })
-    if (!error) await load()
+    if (error) return { data, error }
+    // A wrong or expired code comes back as null (not an error) so the
+    // server can count the attempt toward its rate limit.
+    if (!data) return { data, error: new Error('That code is invalid or expired.') }
+    await load()
     return { data, error }
   }
 
